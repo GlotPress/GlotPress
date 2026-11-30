@@ -121,7 +121,11 @@ class GP_Format_PO extends GP_Format {
 	/**
 	 * Reads a set of translations from a PO file.
 	 *
+	 * Reads the file one entry at a time, like PO::import_from_file(), so that when an entry can't be
+	 * parsed it can record the line the parser stopped at.
+	 *
 	 * @since 2.0.0
+	 * @since 4.2.0 Records where the parser stopped when the file can't be read.
 	 *
 	 * @param string     $file_name The filename of the uploaded PO file.
 	 * @param GP_Project $project   The project object to read the translations in to.
@@ -129,10 +133,73 @@ class GP_Format_PO extends GP_Format {
 	 * @return Translations|bool
 	 */
 	public function read_translations_from_file( $file_name, $project = null ) {
-		$po     = new $this->class();
-		$result = $po->import_from_file( $file_name );
+		$this->read_error = null;
 
-		return $result ? $po : $result;
+		$file = fopen( $file_name, 'r' );
+		if ( ! $file ) {
+			return false;
+		}
+
+		$po           = new $this->class();
+		$line         = 0;
+		$strings_read = 0;
+
+		while ( true ) {
+			$result = $po->read_entry( $file, $line );
+			if ( ! $result ) {
+				break;
+			}
+
+			$line = $result['lineno'];
+
+			if ( '' === $result['entry']->singular ) {
+				$po->set_headers( $po->make_headers( $result['entry']->translations[0] ) );
+			} else {
+				$po->add_entry( $result['entry'] );
+				++$strings_read;
+			}
+		}
+
+		$po->read_line( $file, 'clear' );
+
+		if ( false === $result ) {
+			$this->read_error = array(
+				'line'    => $this->get_line_number( $file_name, (int) ftell( $file ) ),
+				'strings' => $strings_read,
+			);
+		}
+
+		fclose( $file );
+
+		if ( false === $result || ( ! $po->headers && ! $po->entries ) ) {
+			return false;
+		}
+
+		return $po;
+	}
+
+	/**
+	 * Returns the number of the line that ends at a byte offset in a file.
+	 *
+	 * @since 4.2.0
+	 *
+	 * @param string $file_name The file name.
+	 * @param int    $offset    The byte offset.
+	 * @return int The line number.
+	 */
+	private function get_line_number( $file_name, $offset ) {
+		if ( $offset < 1 ) {
+			return 1;
+		}
+
+		$contents = (string) file_get_contents( $file_name, false, null, 0, $offset );
+		$line     = preg_match_all( '/\r\n|\r|\n/', $contents );
+
+		if ( ! in_array( substr( $contents, -1 ), array( "\r", "\n" ), true ) ) {
+			++$line;
+		}
+
+		return $line;
 	}
 
 	/**
@@ -202,6 +269,25 @@ class GP_Format_MO extends GP_Format_PO {
 	 * @var string
 	 */
 	public $class = 'MO';
+
+	/**
+	 * Reads a set of translations from an MO file.
+	 *
+	 * @since 4.2.0
+	 *
+	 * @param string     $file_name The filename of the uploaded MO file.
+	 * @param GP_Project $project   The project object to read the translations in to.
+	 *
+	 * @return Translations|bool
+	 */
+	public function read_translations_from_file( $file_name, $project = null ) {
+		$this->read_error = null;
+
+		$mo     = new $this->class();
+		$result = $mo->import_from_file( $file_name );
+
+		return $result ? $mo : $result;
+	}
 
 	/**
 	 * Override the comments function as PO files do not use it.

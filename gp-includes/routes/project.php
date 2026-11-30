@@ -173,7 +173,7 @@ class GP_Route_Project extends GP_Route_Main {
 		$translations = $format->read_originals_from_file( $_FILES['import-file']['tmp_name'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 
 		if ( ! $translations ) {
-			$this->redirect_with_error( __( 'Couldn&#8217;t load translations from file!', 'glotpress' ) );
+			$this->redirect_with_error( trim( __( 'Couldn&#8217;t load translations from file!', 'glotpress' ) . ' ' . $format->get_read_error_message() ) );
 			return;
 		}
 

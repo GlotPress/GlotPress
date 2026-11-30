@@ -156,10 +156,10 @@ class GP_CLI_Translation_Set extends WP_CLI_Command {
 			WP_CLI::error( $translation_set->get_error_message() );
 		}
 
-		$po       = new PO();
-		$imported = $po->import_from_file( $args[2] );
-		if ( ! $imported ) {
-			WP_CLI::error( __( "Couldn't load translations from file!", 'glotpress' ) );
+		$format = GP::$formats['po'];
+		$po     = $format->read_translations_from_file( $args[2] );
+		if ( ! $po ) {
+			WP_CLI::error( trim( __( "Couldn't load translations from file!", 'glotpress' ) . ' ' . $format->get_read_error_message() ) );
 		}
 
 		$desired_status = isset( $assoc_args['status'] ) ? $assoc_args['status'] : 'current';
