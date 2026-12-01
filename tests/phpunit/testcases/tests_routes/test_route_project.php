@@ -256,6 +256,104 @@ class GP_Test_Route_Project extends GP_UnitTestCase_Route {
 		$this->assertSame( 'alpha/alpha-child/alpha-grandchild', $grandchild->path );
 	}
 
+	private function grant_write( $user_id, $project ) {
+		GP::$permission->create(
+			array(
+				'user_id'     => $user_id,
+				'action'      => 'write',
+				'object_type' => 'project',
+				'object_id'   => $project->id,
+			)
+		);
+	}
+
+	private function branch_project( $project, $fields ) {
+		$_POST['project']            = $fields;
+		$_REQUEST['_gp_route_nonce'] = wp_create_nonce( 'branch-project_' . $project->id );
+		$this->route->branch_project_post( $project->path );
+	}
+
+	private function new_project( $fields ) {
+		$_POST['project']            = $fields;
+		$_REQUEST['_gp_route_nonce'] = wp_create_nonce( 'add-project' );
+		$this->route->new_post();
+	}
+
+	public function test_writer_can_branch_a_project_into_a_parent_they_can_write() {
+		$source = $this->factory->project->create( array( 'name' => 'Source', 'slug' => 'source' ) );
+		$parent = $this->factory->project->create( array( 'name' => 'Parent', 'slug' => 'parent' ) );
+		$user_id = $this->become_writer_for_project( $source );
+		$this->grant_write( $user_id, $parent );
+
+		$this->branch_project(
+			$source,
+			array(
+				'name'              => 'Branch',
+				'slug'              => 'branch',
+				'description'       => '',
+				'parent_project_id' => $parent->id,
+			)
+		);
+
+		$this->assertNotEmpty( GP::$project->by_path( 'parent/branch' ) );
+	}
+
+	public function test_writer_cannot_branch_a_project_they_cannot_write() {
+		$source = $this->factory->project->create( array( 'name' => 'Source', 'slug' => 'source' ) );
+		$parent = $this->factory->project->create( array( 'name' => 'Parent', 'slug' => 'parent' ) );
+		$this->become_writer_for_project( $parent );
+
+		$this->branch_project(
+			$source,
+			array(
+				'name'              => 'Branch',
+				'slug'              => 'branch',
+				'description'       => '',
+				'parent_project_id' => $parent->id,
+			)
+		);
+
+		$this->assertEmpty( GP::$project->by_path( 'parent/branch' ) );
+		$this->assertNotAllowedRedirect();
+	}
+
+	public function test_writer_cannot_branch_under_a_parent_they_cannot_write_by_sending_several_parents() {
+		$other  = $this->factory->project->create( array( 'name' => 'Other', 'slug' => 'other' ) );
+		$source = $this->factory->project->create( array( 'name' => 'Source', 'slug' => 'source' ) );
+		$this->become_writer_for_project( $source );
+
+		$this->branch_project(
+			$source,
+			array(
+				'name'              => 'Branch',
+				'slug'              => 'branch',
+				'description'       => '',
+				'parent_project_id' => array( $other->id, $source->id ),
+			)
+		);
+
+		$this->assertEmpty( GP::$project->find_one( array( 'slug' => 'branch' ) ) );
+		$this->assertNotAllowedRedirect();
+	}
+
+	public function test_writer_cannot_create_a_project_under_a_parent_they_cannot_write_by_sending_several_parents() {
+		$other = $this->factory->project->create( array( 'name' => 'Other', 'slug' => 'other' ) );
+		$owned = $this->factory->project->create( array( 'name' => 'Owned', 'slug' => 'owned' ) );
+		$this->become_writer_for_project( $owned );
+
+		$this->new_project(
+			array(
+				'name'              => 'New',
+				'slug'              => 'new',
+				'description'       => '',
+				'parent_project_id' => array( $other->id, $owned->id ),
+			)
+		);
+
+		$this->assertEmpty( GP::$project->find_one( array( 'slug' => 'new' ) ) );
+		$this->assertNotAllowedRedirect();
+	}
+
 	private function mass_create_sets( $target, $source ) {
 		$_POST['project_id']         = $source->id;
 		$_REQUEST['_gp_route_nonce'] = wp_create_nonce( 'mass-create-transation-sets_' . $target->id );
@@ -345,15 +443,7 @@ class GP_Test_Route_Project extends GP_UnitTestCase_Route {
 
 	private function become_writer_for_project( $project ) {
 		$user_id = $this->set_normal_user_as_current();
-
-		GP::$permission->create(
-			array(
-				'user_id'     => $user_id,
-				'action'      => 'write',
-				'object_type' => 'project',
-				'object_id'   => $project->id,
-			)
-		);
+		$this->grant_write( $user_id, $project );
 
 		return $user_id;
 	}
