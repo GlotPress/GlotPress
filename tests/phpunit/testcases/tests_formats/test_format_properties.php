@@ -81,6 +81,16 @@ class GP_Test_Format_Properties extends GP_UnitTestCase {
 		}
 	}
 
+	function test_read_originals_triggers_no_deprecations() {
+		$translations = $this->assert_no_deprecations(
+			function () {
+				return $this->properties->read_originals_from_file( GP_DIR_TESTDATA . '/originals.properties' );
+			}
+		);
+
+		$this->assertNotEmpty( $translations->entries );
+	}
+
 	function test_read_translations() {
 		$stubbed_originals = array();
 

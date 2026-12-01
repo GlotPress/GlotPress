@@ -121,6 +121,18 @@ class GP_Test_Meta extends GP_UnitTestCase {
 		$this->assertEqualSets( array( 'key1', 'key2' ), array_keys( $meta ) );
 	}
 
+	function test_get_meta_without_meta_key_triggers_no_deprecations() {
+		gp_update_meta( '1', 'key1', 'foo', 'thing' );
+
+		$meta = $this->assert_no_deprecations(
+			function () {
+				return gp_get_meta( 'thing', '1' );
+			}
+		);
+
+		$this->assertSame( array( 'key1' ), array_keys( $meta ) );
+	}
+
 	/**
 	 * Adds a meta value to an object.
 	 *
