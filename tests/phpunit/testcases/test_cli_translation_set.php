@@ -14,7 +14,9 @@ class GP_Test_CLI_Translation_Set extends GP_UnitTestCase {
 
 		$command = new GP_CLI_Translation_Set();
 		$method  = new ReflectionMethod( $command, 'get_translation_set' );
-		$method->setAccessible( true );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
 
 		$deprecations = array();
 		set_error_handler(

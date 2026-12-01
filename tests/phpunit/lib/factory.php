@@ -258,6 +258,17 @@ class GP_UnitTest_Generator_Locale_Name extends GP_UnitTest_Generator_Sequence {
 	function __construct() {
 		parent::__construct( '%s', 'aa' );
 	}
+
+	function next() {
+		$generated = sprintf( $this->template_string, $this->next );
+		// PHP 8.5 deprecates ++ on non-numeric strings. str_increment() (PHP 8.3+) gives the same next value.
+		if ( function_exists( 'str_increment' ) ) {
+			$this->next = str_increment( $this->next );
+		} else {
+			$this->next++;
+		}
+		return $generated;
+	}
 }
 
 class GP_UnitTest_Factory_Callback_After_Create {
