@@ -67,4 +67,31 @@ class GP_UnitTestCase extends WP_UnitTestCase {
 		wp_set_current_user( $admin );
 		return $admin;
 	}
+
+	/**
+	 * Calls a function and asserts that it triggers no deprecation notice.
+	 *
+	 * @param callable $callback The function to call.
+	 * @return mixed The return value of the function.
+	 */
+	function assert_no_deprecations( callable $callback ) {
+		$deprecations = array();
+		set_error_handler(
+			function ( $errno, $errstr ) use ( &$deprecations ) {
+				$deprecations[] = $errstr;
+				return true;
+			},
+			E_DEPRECATED
+		);
+
+		try {
+			$result = $callback();
+		} finally {
+			restore_error_handler();
+		}
+
+		$this->assertSame( array(), $deprecations );
+
+		return $result;
+	}
 }
