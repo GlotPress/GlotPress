@@ -198,6 +198,61 @@ class GP_Test_Format_MO extends GP_Test_Format_PO {
 	}
 }
 
+class GP_Test_Format_PO_Read_Errors extends GP_UnitTestCase {
+
+	public function test_read_valid_file_has_no_error_message() {
+		$format = new GP_Format_PO();
+
+		$this->assertNotFalse( $format->read_translations_from_file( GP_DIR_TESTDATA . '/translation.po' ) );
+		$this->assertSame( '', $format->get_read_error_message() );
+	}
+
+	public function test_read_broken_file_reports_line_and_strings_read() {
+		$format = new GP_Format_PO();
+
+		$this->assertFalse( $format->read_translations_from_file( GP_DIR_TESTDATA . '/translation-broken.po' ) );
+		$this->assertSame( 'The import stopped at line 13, after 2 strings were read.', $format->get_read_error_message() );
+	}
+
+	public function test_read_originals_from_broken_file_reports_line() {
+		$format = new GP_Format_PO();
+
+		$this->assertFalse( $format->read_originals_from_file( GP_DIR_TESTDATA . '/translation-broken.po' ) );
+		$this->assertSame( 'The import stopped at line 13, after 2 strings were read.', $format->get_read_error_message() );
+	}
+
+	public function test_read_truncated_file_reports_last_line() {
+		$format = new GP_Format_PO();
+
+		$this->assertFalse( $format->read_translations_from_file( GP_DIR_TESTDATA . '/translation-truncated.po' ) );
+		$this->assertSame( 'The import stopped at line 8, after 1 string was read.', $format->get_read_error_message() );
+	}
+
+	public function test_read_valid_file_after_broken_file_clears_error_message() {
+		$format = new GP_Format_PO();
+		$format->read_translations_from_file( GP_DIR_TESTDATA . '/translation-broken.po' );
+
+		$this->assertNotFalse( $format->read_translations_from_file( GP_DIR_TESTDATA . '/translation.po' ) );
+		$this->assertSame( '', $format->get_read_error_message() );
+	}
+
+	public function test_read_broken_file_does_not_affect_next_read() {
+		$format = new GP_Format_PO();
+		$format->read_translations_from_file( GP_DIR_TESTDATA . '/translation-broken.po' );
+
+		$translations = $format->read_translations_from_file( GP_DIR_TESTDATA . '/translation.po' );
+
+		$this->assertSame( 'Just A Normal String', $translations->translate( 'Normal String', 'normal_string' ) );
+	}
+
+	public function test_read_mo_file_has_no_error_message() {
+		$format = new GP_Format_MO();
+
+		$this->assertNotFalse( $format->read_translations_from_file( GP_DIR_TESTDATA . '/translation.mo' ) );
+		$this->assertSame( '', $format->get_read_error_message() );
+	}
+}
+
 /**
  * Class used test private/protected and/or override methods.
  *
