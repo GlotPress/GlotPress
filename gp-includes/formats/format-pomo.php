@@ -141,16 +141,13 @@ class GP_Format_PO extends GP_Format {
 		}
 
 		$po           = new $this->class();
-		$line         = 0;
 		$strings_read = 0;
 
 		while ( true ) {
-			$result = $po->read_entry( $file, $line );
+			$result = $po->read_entry( $file );
 			if ( ! $result ) {
 				break;
 			}
-
-			$line = $result['lineno'];
 
 			if ( '' === $result['entry']->singular ) {
 				$po->set_headers( $po->make_headers( $result['entry']->translations[0] ) );
