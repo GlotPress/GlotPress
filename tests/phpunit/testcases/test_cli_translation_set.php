@@ -16,23 +16,13 @@ class GP_Test_CLI_Translation_Set extends GP_UnitTestCase {
 		$method  = new ReflectionMethod( $command, 'get_translation_set' );
 		$method->setAccessible( true );
 
-		$deprecations = array();
-		set_error_handler(
-			function ( $errno, $errstr ) use ( &$deprecations ) {
-				$deprecations[] = $errstr;
-				return true;
-			},
-			E_DEPRECATED
+		$result = $this->assert_no_deprecations(
+			function () use ( $method, $command, $set ) {
+				return $method->invoke( $command, $set->project->path, $set->locale, $set->slug );
+			}
 		);
-
-		try {
-			$result = $method->invoke( $command, $set->project->path, $set->locale, $set->slug );
-		} finally {
-			restore_error_handler();
-		}
 
 		$this->assertInstanceOf( GP_Translation_Set::class, $result );
 		$this->assertSame( $set->id, $result->id );
-		$this->assertSame( array(), $deprecations );
 	}
 }
