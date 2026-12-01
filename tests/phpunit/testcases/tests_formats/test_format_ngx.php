@@ -127,6 +127,20 @@ class GP_Test_Format_NGX extends GP_UnitTestCase {
 		}
 	}
 
+	public function test_print_exported_file_without_context_triggers_no_deprecations() {
+		$entries = array(
+			new Translation_Entry( array( 'singular' => 'foo', 'translations' => array( 'bar' ) ) ),
+		);
+
+		$json = $this->assert_no_deprecations(
+			function () use ( $entries ) {
+				return GP::$formats[ $this->format ]->print_exported_file( $this->translation_set->project, $this->locale, $this->translation_set, $entries );
+			}
+		);
+
+		$this->assertSame( array( 'foo' => 'bar' ), json_decode( $json, true ) );
+	}
+
 	/**
 	 * Returns the expected data for the parsed example-untranslated.json file.
 	 */

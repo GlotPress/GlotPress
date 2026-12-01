@@ -70,6 +70,16 @@ class GP_Test_Urls extends GP_UnitTestCase {
 		$this->assertEquals( $this->sub_dir . 'baba?a=a%26b&b=c', gp_url( 'baba', array('a' => 'a&b', 'b' => 'c') ) );
 	}
 
+	function test_gp_url_project_without_a_project_matches_an_empty_path() {
+		$url = $this->assert_no_deprecations(
+			function () {
+				return gp_url_project( null );
+			}
+		);
+
+		$this->assertSame( gp_url_project( '' ), $url );
+	}
+
 	function test_gp_url_join_should_return_the_string_if_single_string_without_slashes_is_passed() {
 		$this->assertEquals( 'baba', gp_url_join( 'baba' ) );
 	}
