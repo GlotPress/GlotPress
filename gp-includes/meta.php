@@ -16,7 +16,7 @@
  * @return string
  */
 function gp_sanitize_meta_key( $key ) {
-	return preg_replace( '|[^a-z0-9_]|i', '', $key );
+	return preg_replace( '|[^a-z0-9_]|i', '', (string) $key );
 }
 
 

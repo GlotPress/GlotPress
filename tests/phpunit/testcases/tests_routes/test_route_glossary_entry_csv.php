@@ -148,7 +148,9 @@ class GP_Test_Route_Glossary_Entry_Csv extends GP_UnitTestCase_Route {
 
 	private function read_glossary_entries( $file, $glossary_id, $locale ) {
 		$method = new ReflectionMethod( GP_Route_Glossary_Entry::class, 'read_glossary_entries_from_file' );
-		$method->setAccessible( true );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
 		$result = $method->invoke( new GP_Route_Glossary_Entry(), $file, $glossary_id, $locale );
 		unlink( $file );
 
