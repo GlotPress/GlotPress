@@ -121,9 +121,6 @@ class GP_Route_Glossary_Entry extends GP_Route_Main {
 		$part_of_speech = gp_get( 'part_of_speech' );
 		$part_of_speech = is_string( $part_of_speech ) ? $part_of_speech : '';
 
-		// The suffix rules are in the template helpers, which are only loaded with a template.
-		require_once GP_TMPL_PATH . 'helper-functions.php';
-
 		$base_terms = array();
 
 		// Terms with multiple words don't get suffixes.

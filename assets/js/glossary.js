@@ -1,4 +1,4 @@
-/* global $gp_glossary_options, $gp, confirm, document, HTMLFormElement, wp */
+/* global $gp_glossary_options, $gp, confirm, document, wp */
 /* eslint camelcase: "off", no-alert: "off" */
 $gp.glossary = (
 	function( $ ) {
@@ -25,7 +25,7 @@ $gp.glossary = (
 					.on( 'click', 'button.save', $gp.glossary.hooks.ok );
 
 				// Adding an entry asks for the base form of a term entered in a suffixed form, like saving one.
-				$( document ).on( 'submit', 'form', $gp.glossary.hooks.add );
+				$( '#glossary-new-entry' ).on( 'submit', $gp.glossary.hooks.add );
 			},
 
 			/**
@@ -252,16 +252,18 @@ $gp.glossary = (
 				},
 				add: function( event ) {
 					var form = this,
-						fields = $( form ).find( 'input[name="new_glossary_entry[term]"]' ).closest( 'dl' );
+						fields = $( form ).find( 'dl' ),
+						submitter = event.originalEvent && event.originalEvent.submitter;
 
-					if ( ! fields.length ) {
+					if ( fields.data( 'base-terms-checked' ) ) {
 						return;
 					}
 
 					event.preventDefault();
 					$gp.glossary.check_base_terms( fields, function() {
-						// The submit button is named `submit`, which hides the form's own submit().
-						HTMLFormElement.prototype.submit.call( form );
+						// The form is sent again through its submit event, with the pressed button.
+						fields.data( 'base-terms-checked', true );
+						form.requestSubmit( submitter );
 					} );
 				},
 			},
