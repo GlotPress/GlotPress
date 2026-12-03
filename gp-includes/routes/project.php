@@ -231,12 +231,19 @@ class GP_Route_Project extends GP_Route_Main {
 	 * The path is intentionally excluded: it is derived from the slug and the
 	 * parent project in GP_Project::update_path(), never taken from the client.
 	 *
+	 * A parent that is not a single value counts as no parent.
+	 *
 	 * @return array Whitelisted project input.
 	 */
 	private function editable_project_input() {
 		$editable_fields = array( 'name', 'slug', 'description', 'source_url_template', 'active', 'parent_project_id' );
 
-		return array_intersect_key( (array) gp_post( 'project' ), array_flip( $editable_fields ) );
+		$input = array_intersect_key( (array) gp_post( 'project' ), array_flip( $editable_fields ) );
+		if ( isset( $input['parent_project_id'] ) && ! is_scalar( $input['parent_project_id'] ) ) {
+			$input['parent_project_id'] = null;
+		}
+
+		return $input;
 	}
 
 	/**
@@ -656,6 +663,10 @@ class GP_Route_Project extends GP_Route_Main {
 		}
 
 		if ( $this->invalid_nonce_and_redirect( 'branch-project_' . $project->id ) ) {
+			return;
+		}
+
+		if ( $this->cannot_and_redirect( 'write', 'project', $project->id ) ) {
 			return;
 		}
 
