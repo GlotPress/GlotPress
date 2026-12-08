@@ -55,6 +55,20 @@ function prepare_original( $text ) {
 		},
 		$text
 	);
+	// Highlight zero width characters anywhere, as they can't be seen at all. Matched by their bytes, as the text may not be valid UTF-8.
+	// One mark per character, so that each one is counted and named. A byte order mark is often pasted along with text copied from a file.
+	$zero_width_character_titles = array(
+		"\xE2\x80\x8B" => esc_attr__( 'Zero width space', 'glotpress' ),
+		"\xE2\x81\xA0" => esc_attr__( 'Word joiner', 'glotpress' ),
+		"\xEF\xBB\xBF" => esc_attr__( 'Zero width no-break space (byte order mark)', 'glotpress' ),
+	);
+	$text                        = preg_replace_callback(
+		'/\xE2\x80\x8B|\xE2\x81\xA0|\xEF\xBB\xBF/',
+		function ( $m ) use ( $zero_width_character_titles ) {
+			return '<span class="invisible-spaces zero-width-characters" title="' . $zero_width_character_titles[ $m[0] ] . '">' . $m[0] . '</span>';
+		},
+		$text
+	);
 
 	$text = str_replace( array( "\r", "\n" ), "<span class='invisibles' title='" . esc_attr__( 'New line', 'glotpress' ) . "'>&crarr;</span>\n", $text );
 	$text = str_replace( "\t", "<span class='invisibles' title='" . esc_attr__( 'Tab character', 'glotpress' ) . "'>&rarr;</span>\t", $text );
