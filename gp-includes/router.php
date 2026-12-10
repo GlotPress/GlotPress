@@ -181,6 +181,7 @@ class GP_Router {
 			"post:/$projects/-new"                            => array( 'GP_Route_Project', 'new_post' ),
 
 			"post:/$set/-bulk"                                => array( 'GP_Route_Translation', 'bulk_post' ),
+			"post:/$set/-reject-waiting-by-user"              => array( 'GP_Route_Translation', 'reject_waiting_by_user_post' ),
 			"get:/$set/import-translations"                   => array( 'GP_Route_Translation', 'import_translations_get' ),
 			"post:/$set/import-translations"                  => array( 'GP_Route_Translation', 'import_translations_post' ),
 			"post:/$set/-discard-warning"                     => array( 'GP_Route_Translation', 'discard_warning' ),

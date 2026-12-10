@@ -439,6 +439,36 @@ $i = 0;
 	</form>
 </div>
 
+<?php
+if ( $filtered_user_waiting ) :
+	$reject_waiting_by_user_confirm = sprintf(
+		/* translators: 1: Translations count, 2: User login. */
+		_n( 'Reject %1$d waiting translation by %2$s in this translation set?', 'Reject all %1$d waiting translations by %2$s in this translation set?', $filtered_user_waiting, 'glotpress' ),
+		$filtered_user_waiting,
+		$filtered_user->user_login
+	);
+	?>
+<form class="reject-waiting-by-user" action="<?php echo esc_url( $reject_waiting_by_user_action ); ?>" method="post" data-confirm="<?php echo esc_attr( $reject_waiting_by_user_confirm ); ?>">
+	<p>
+		<?php
+		printf(
+			/* translators: 1: Translations count, 2: User login. */
+			esc_html( _n( '%1$d translation by %2$s is waiting in this translation set.', '%1$d translations by %2$s are waiting in this translation set.', $filtered_user_waiting, 'glotpress' ) ),
+			(int) $filtered_user_waiting,
+			esc_html( $filtered_user->user_login )
+		);
+		?>
+		<input type="hidden" name="user_login" value="<?php echo esc_attr( $filtered_user->user_login ); ?>" />
+		<?php
+		$nonce = gp_route_nonce_field( 'reject-waiting-by-user', false );
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo str_replace( 'id="_gp_route_nonce"', 'id="_gp_route_nonce_reject_waiting_by_user"', $nonce );
+		?>
+		<input type="submit" class="button is-destructive" value="<?php esc_attr_e( 'Reject all waiting', 'glotpress' ); ?>" />
+	</p>
+</form>
+<?php endif; ?>
+
 <div class="gp-table-actions top">
 	<?php
 	if ( $can_approve ) {

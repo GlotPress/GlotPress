@@ -874,4 +874,58 @@ class GP_Test_Route_Translation extends GP_UnitTestCase_Route {
 		$this->assertSame( 'waiting', GP::$translation->get( $translation->id )->status );
 		$this->assertThereIsAnErrorContaining( '1 translation was not approved because it has translation errors.' );
 	}
+
+	/**
+	 * Only waiting translations of the given user in the requested set are rejected,
+	 * not translations of other users, other statuses or other sets.
+	 */
+	function test_reject_waiting_by_user_rejects_only_that_users_waiting_translations_in_the_set() {
+		$set       = $this->factory->translation_set->create_with_project_and_locale();
+		$other_set = $this->factory->translation_set->create_with_project_and_locale();
+		$author    = $this->factory->user->create();
+		$other     = $this->factory->user->create();
+
+		$make = function ( $translation_set, $user_id, $status ) {
+			$original = $this->factory->original->create( array( 'project_id' => $translation_set->project->id, 'status' => '+active' ) );
+			return $this->factory->translation->create( array( 'translation_set_id' => $translation_set->id, 'original_id' => $original->id, 'user_id' => $user_id, 'status' => $status ) );
+		};
+
+		$waiting        = array( $make( $set, $author, 'waiting' ), $make( $set, $author, 'waiting' ) );
+		$current        = $make( $set, $author, 'current' );
+		$other_user     = $make( $set, $other, 'waiting' );
+		$other_set_same = $make( $other_set, $author, 'waiting' );
+
+		$this->become_validator_for_set( $set );
+
+		$_POST['user_login']         = get_userdata( $author )->user_login;
+		$_REQUEST['_gp_route_nonce'] = wp_create_nonce( 'reject-waiting-by-user' );
+
+		$this->route->reject_waiting_by_user_post( $set->project->path, $set->locale, $set->slug );
+
+		foreach ( $waiting as $translation ) {
+			$this->assertSame( 'rejected', GP::$translation->get( $translation->id )->status );
+		}
+		$this->assertSame( 'current', GP::$translation->get( $current->id )->status );
+		$this->assertSame( 'waiting', GP::$translation->get( $other_user->id )->status );
+		$this->assertSame( 'waiting', GP::$translation->get( $other_set_same->id )->status );
+		$this->assertThereIsASuccessContaining( '2 waiting translations by' );
+		$this->assertEmpty( $this->route->errors );
+	}
+
+	function test_reject_waiting_by_user_requires_approval_rights_for_the_set() {
+		$set         = $this->factory->translation_set->create_with_project_and_locale();
+		$author      = $this->factory->user->create();
+		$original    = $this->factory->original->create( array( 'project_id' => $set->project->id, 'status' => '+active' ) );
+		$translation = $this->factory->translation->create( array( 'translation_set_id' => $set->id, 'original_id' => $original->id, 'user_id' => $author, 'status' => 'waiting' ) );
+
+		$this->set_normal_user_as_current();
+
+		$_POST['user_login']         = get_userdata( $author )->user_login;
+		$_REQUEST['_gp_route_nonce'] = wp_create_nonce( 'reject-waiting-by-user' );
+
+		$this->route->reject_waiting_by_user_post( $set->project->path, $set->locale, $set->slug );
+
+		$this->assertNotAllowedRedirect();
+		$this->assertSame( 'waiting', GP::$translation->get( $translation->id )->status );
+	}
 }
