@@ -33,6 +33,11 @@ jQuery( function( $ ) {
 		$( 'input[name="bulk[row-ids]"]', $( this ) ).val( row_ids );
 	} );
 
+	$( 'form.reject-waiting-by-user' ).on( 'submit', function() {
+		// eslint-disable-next-line no-alert
+		return window.confirm( $( this ).data( 'confirm' ) );
+	} );
+
 	( function() {
 		var $statusFields = $( '#filter-status-fields' );
 		var $checkboxes = $statusFields.find( 'input:checkbox' );
