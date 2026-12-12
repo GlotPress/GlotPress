@@ -295,7 +295,7 @@ class GP_Format_Properties extends GP_Format {
 		$value = '';
 
 		// Split the string on any = or :, get back where the string was split.
-		$matches = preg_split( '/[=|:]/', $line, null, PREG_SPLIT_OFFSET_CAPTURE );
+		$matches = preg_split( '/[=|:]/', $line, -1, PREG_SPLIT_OFFSET_CAPTURE );
 
 		// Check the number of matches.
 		$num_matches = count( $matches );
