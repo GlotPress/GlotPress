@@ -928,4 +928,89 @@ class GP_Test_Route_Translation extends GP_UnitTestCase_Route {
 		$this->assertNotAllowedRedirect();
 		$this->assertSame( 'waiting', GP::$translation->get( $translation->id )->status );
 	}
+
+	/**
+	 * Like the translations list, rejecting all waiting translations of a user
+	 * leaves translations of obsolete originals alone.
+	 */
+	function test_reject_waiting_by_user_skips_translations_of_obsolete_originals() {
+		$set    = $this->factory->translation_set->create_with_project_and_locale();
+		$author = $this->factory->user->create();
+
+		$active           = $this->factory->original->create( array( 'project_id' => $set->project->id, 'status' => '+active' ) );
+		$obsolete         = $this->factory->original->create( array( 'project_id' => $set->project->id, 'status' => '-obsolete' ) );
+		$active_waiting   = $this->factory->translation->create( array( 'translation_set_id' => $set->id, 'original_id' => $active->id, 'user_id' => $author, 'status' => 'waiting' ) );
+		$obsolete_waiting = $this->factory->translation->create( array( 'translation_set_id' => $set->id, 'original_id' => $obsolete->id, 'user_id' => $author, 'status' => 'waiting' ) );
+
+		$this->become_validator_for_set( $set );
+
+		$_POST['user_login']         = get_userdata( $author )->user_login;
+		$_REQUEST['_gp_route_nonce'] = wp_create_nonce( 'reject-waiting-by-user' );
+
+		$this->route->reject_waiting_by_user_post( $set->project->path, $set->locale, $set->slug );
+
+		$this->assertSame( 'rejected', GP::$translation->get( $active_waiting->id )->status );
+		$this->assertSame( 'waiting', GP::$translation->get( $obsolete_waiting->id )->status );
+		$this->assertThereIsASuccessContaining( '1 waiting translation by' );
+	}
+
+	/**
+	 * Validators who cannot write to the project do not see hidden originals in the list,
+	 * so their translations are left alone too.
+	 */
+	function test_reject_waiting_by_user_skips_hidden_originals_for_validators() {
+		$set    = $this->factory->translation_set->create_with_project_and_locale();
+		$author = $this->factory->user->create();
+
+		$visible         = $this->factory->original->create( array( 'project_id' => $set->project->id, 'status' => '+active' ) );
+		$hidden          = $this->factory->original->create( array( 'project_id' => $set->project->id, 'status' => '+active', 'priority' => -2 ) );
+		$visible_waiting = $this->factory->translation->create( array( 'translation_set_id' => $set->id, 'original_id' => $visible->id, 'user_id' => $author, 'status' => 'waiting' ) );
+		$hidden_waiting  = $this->factory->translation->create( array( 'translation_set_id' => $set->id, 'original_id' => $hidden->id, 'user_id' => $author, 'status' => 'waiting' ) );
+
+		$this->become_validator_for_set( $set );
+
+		$_POST['user_login']         = get_userdata( $author )->user_login;
+		$_REQUEST['_gp_route_nonce'] = wp_create_nonce( 'reject-waiting-by-user' );
+
+		$this->route->reject_waiting_by_user_post( $set->project->path, $set->locale, $set->slug );
+
+		$this->assertSame( 'rejected', GP::$translation->get( $visible_waiting->id )->status );
+		$this->assertSame( 'waiting', GP::$translation->get( $hidden_waiting->id )->status );
+	}
+
+	/**
+	 * One request rejects at most 1000 translations and says how many are still waiting.
+	 */
+	function test_reject_waiting_by_user_rejects_in_batches_of_1000() {
+		$set    = $this->factory->translation_set->create_with_project_and_locale();
+		$author = $this->factory->user->create();
+
+		for ( $i = 0; $i < 1002; $i++ ) {
+			$original = $this->factory->original->create( array( 'project_id' => $set->project->id, 'status' => '+active' ) );
+			$this->factory->translation->create( array( 'translation_set_id' => $set->id, 'original_id' => $original->id, 'user_id' => $author, 'status' => 'waiting' ) );
+		}
+
+		$this->become_validator_for_set( $set );
+
+		$_POST['user_login']         = get_userdata( $author )->user_login;
+		$_REQUEST['_gp_route_nonce'] = wp_create_nonce( 'reject-waiting-by-user' );
+
+		$count_waiting = function () use ( $set, $author ) {
+			return count( GP::$translation->find_many( array( 'translation_set_id' => $set->id, 'user_id' => $author, 'status' => 'waiting' ) ) );
+		};
+
+		$this->route->reject_waiting_by_user_post( $set->project->path, $set->locale, $set->slug );
+
+		$this->assertSame( 2, $count_waiting() );
+		$this->assertThereIsASuccessContaining( '1000 waiting translations by' );
+		$this->assertContains( '2 more translations are still waiting. Use Reject all waiting again to continue.', $this->route->notices );
+
+		$this->route->successes = array();
+		$this->route->notices   = array();
+		$this->route->reject_waiting_by_user_post( $set->project->path, $set->locale, $set->slug );
+
+		$this->assertSame( 0, $count_waiting() );
+		$this->assertThereIsASuccessContaining( '2 waiting translations by' );
+		$this->assertEmpty( $this->route->notices );
+	}
 }
