@@ -2002,7 +2002,8 @@ class GP_Test_REST_Translations_Controller extends GP_UnitTestCase_REST {
 		add_action(
 			'gp_warning_discarded',
 			function ( ...$args ) use ( &$captured ) {
-				$captured = $args;
+				// PHP 8 passes the keys on as argument names, PHP 7.4 only the order.
+				$captured = array_values( $args );
 			},
 			10,
 			5
@@ -2013,9 +2014,11 @@ class GP_Test_REST_Translations_Controller extends GP_UnitTestCase_REST {
 		$this->dispatch( 'DELETE', '/translations/' . $translation->id . '/warnings/placeholders' );
 
 		$this->assertNotNull( $captured );
-		$this->assertSame( (int) $set->project_id, (int) $captured['project_id'] );
-		$this->assertSame( (int) $translation->id, (int) $captured['translation'] );
-		$this->assertSame( 'placeholders', $captured['warning'] );
+		$this->assertSame( (int) $set->project_id, (int) $captured[0] );
+		$this->assertSame( (int) $set->id, (int) $captured[1] );
+		$this->assertSame( (int) $translation->id, (int) $captured[2] );
+		$this->assertSame( 'placeholders', $captured[3] );
+		$this->assertSame( get_current_user_id(), (int) $captured[4] );
 	}
 
 	/**
