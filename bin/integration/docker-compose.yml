@@ -1,0 +1,66 @@
+# Integration environment for the GlotPress REST API.
+#
+# A real WordPress install with GlotPress activated, serving the plugin from the working
+# tree so the checked out branch is what gets exercised.
+#
+#   docker compose -f bin/integration/docker-compose.yml up -d
+#
+# The `wp` volume holds WordPress core and wp-config.php. The plugin directory is bind
+# mounted read-only from the repository root, so editing a file is picked up immediately.
+
+services:
+  db:
+    image: docker.io/library/mariadb:10.11
+    environment:
+      MARIADB_ROOT_PASSWORD: root
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: wordpress
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  wordpress:
+    image: docker.io/library/wordpress:php8.3-apache
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8088:80"
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: wordpress
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DEBUG: "1"
+      WORDPRESS_CONFIG_EXTRA: |
+        define( 'WP_DEBUG_LOG', '/var/www/html/wp-content/debug.log' );
+        define( 'WP_ENVIRONMENT_TYPE', 'local' );
+    volumes:
+      - wp:/var/www/html
+      - ../..:/var/www/html/wp-content/plugins/glotpress:ro,z
+
+  cli:
+    image: docker.io/library/wordpress:cli-php8.3
+    depends_on:
+      - db
+      - wordpress
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: wordpress
+      WORDPRESS_DB_NAME: wordpress
+    volumes:
+      - wp:/var/www/html
+      - ../..:/var/www/html/wp-content/plugins/glotpress:ro,z
+    user: "33:33"
+    entrypoint: ["wp"]
+
+volumes:
+  db:
+  wp:

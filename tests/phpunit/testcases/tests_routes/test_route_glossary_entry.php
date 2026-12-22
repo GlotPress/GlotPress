@@ -278,6 +278,77 @@ class GP_Test_Route_Glossary_Entry extends GP_UnitTestCase_Route {
 	}
 
 	/**
+	 * The edit screen does not look for duplicates.
+	 */
+	function test_edit_entry_may_become_identical_to_another_entry() {
+		$set      = $this->factory->translation_set->create_with_project_and_locale();
+		$glossary = GP::$glossary->create( array( 'translation_set_id' => $set->id ) );
+		$user     = $this->become_validator_for_set( $set );
+		$fields   = array(
+			'glossary_id'    => $glossary->id,
+			'part_of_speech' => 'noun',
+			'translation'    => 'Haus',
+			'last_edited_by' => $user,
+		);
+
+		GP::$glossary_entry->create( $fields + array( 'term' => 'house' ) );
+		$entry = GP::$glossary_entry->create( $fields + array( 'term' => 'home' ) );
+
+		$_POST['glossary_entry']     = array(
+			$entry->id => array(
+				'glossary_entry_id' => $entry->id,
+				'term'              => 'house',
+				'part_of_speech'    => 'noun',
+				'translation'       => 'Haus',
+			),
+		);
+		$_REQUEST['_gp_route_nonce'] = wp_create_nonce( 'edit-glossary-entry_' . $entry->id );
+
+		$this->do_route_request(
+			function () use ( $set ) {
+				ob_start();
+				try {
+					$this->route->glossary_entries_post( $set->project->path, $set->locale, $set->slug );
+				} finally {
+					ob_end_clean();
+				}
+			}
+		);
+
+		$this->assertSame( 'house', GP::$glossary_entry->get( $entry->id )->term );
+	}
+
+	/**
+	 * The add screen compares the posted translation as it is: an empty one does not match
+	 * a stored NULL.
+	 */
+	function test_add_entry_looks_up_the_exact_translation() {
+		$set      = $this->factory->translation_set->create_with_project_and_locale();
+		$glossary = GP::$glossary->create( array( 'translation_set_id' => $set->id ) );
+		$user     = $this->become_validator_for_set( $set );
+
+		GP::$glossary_entry->create(
+			array(
+				'glossary_id'    => $glossary->id,
+				'term'           => 'house',
+				'part_of_speech' => 'noun',
+				'last_edited_by' => $user,
+			)
+		);
+
+		$_POST['new_glossary_entry'] = array(
+			'term'           => 'house',
+			'part_of_speech' => 'noun',
+			'translation'    => '',
+		);
+		$_REQUEST['_gp_route_nonce'] = wp_create_nonce( 'add-glossary-entry_' . $set->project->path . $set->locale . $set->slug );
+
+		$this->route->glossary_entry_add_post( $set->project->path, $set->locale, $set->slug );
+
+		$this->assertCount( 2, GP::$glossary_entry->by_glossary_id( $glossary->id ) );
+	}
+
+	/**
 	 * A delete request without a usable `glossary_entry` payload must be rejected
 	 * instead of fatally erroring on `array_shift()`.
 	 *

@@ -15,13 +15,6 @@
 class GP_Route_Glossary_Entry extends GP_Route_Main {
 
 	/**
-	 * Leading characters that make a spreadsheet interpret a cell as a formula.
-	 *
-	 * @var string[]
-	 */
-	private const FORMULA_TRIGGERS = array( '=', '+', '-', '@' );
-
-	/**
 	 * Displays the glossary entries page.
 	 *
 	 * @param string $project_path         The path of the project.
@@ -520,11 +513,7 @@ class GP_Route_Glossary_Entry extends GP_Route_Main {
 	 * @return string Value safe to write to a CSV cell.
 	 */
 	protected function escape_csv_value( $value ) {
-		if ( is_string( $value ) && '' !== $value && in_array( $value[0], self::FORMULA_TRIGGERS, true ) ) {
-			return "\t" . $value;
-		}
-
-		return $value;
+		return GP::$glossary_entry->escape_csv_value( $value );
 	}
 
 	/**
@@ -541,11 +530,7 @@ class GP_Route_Glossary_Entry extends GP_Route_Main {
 	 * @return string Value with an export-added tab prefix removed.
 	 */
 	protected function unescape_csv_value( $value ) {
-		if ( is_string( $value ) && isset( $value[1] ) && "\t" === $value[0] && in_array( $value[1], self::FORMULA_TRIGGERS, true ) ) {
-			return substr( $value, 1 );
-		}
-
-		return $value;
+		return GP::$glossary_entry->unescape_csv_value( $value );
 	}
 
 	/**
@@ -565,111 +550,68 @@ class GP_Route_Glossary_Entry extends GP_Route_Main {
 	 * }
 	 */
 	private function read_glossary_entries_from_file( $file, $glossary_id, $locale_slug ) {
-		$f                = fopen( $file, 'r' );
-		$glossary_entries = 0;
-		$invalid          = array();
-		$invalid_count    = 0;
-		$existing         = 0;
-		$row              = 1;
+		$result = GP::$glossary_entry->import_entries_from_csv( $file, $glossary_id, $locale_slug, get_current_user_id() );
 
-		$data = fgetcsv( $f, 0, ',', '"', '' );
+		if ( ! is_array( $result ) ) {
+			if ( false === $result ) {
+				$this->redirect_with_error( __( 'Unexpected values in the CSV file header row.', 'glotpress' ) );
+			}
 
-		if ( ! is_array( $data ) ) {
-			return;
-		} elseif ( $data[1] !== $locale_slug ) {
-			$this->redirect_with_error( __( 'Unexpected values in the CSV file header row.', 'glotpress' ) );
 			return;
 		}
 
-		while ( ( $data = fgetcsv( $f, 0, ',', '"', '' ) ) !== false ) {
-			++$row;
+		$skipped = array();
 
-			// A blank line is read as a single null field.
-			if ( array( null ) === $data ) {
-				continue;
-			}
+		if ( $result['invalid'] ) {
+			// The messages reach the next page through a single cookie, which browsers drop
+			// when it grows beyond a few kilobytes, so only the first invalid entries are listed.
+			$invalid = array();
+			$count   = 0;
 
-			// We're only parsing one locale per file right now.
-			if ( count( $data ) > 4 ) {
-				$data = array_splice( $data, 2, -2 );
-			}
+			foreach ( $result['invalid'] as $invalid_entry ) {
+				++$count;
 
-			$entry_data = array(
-				'glossary_id'    => $glossary_id,
-				'term'           => $this->unescape_csv_value( $data[0] ?? '' ),
-				'translation'    => $this->unescape_csv_value( $data[1] ?? '' ),
-				'part_of_speech' => $this->unescape_csv_value( $data[2] ?? '' ),
-				'comment'        => $this->unescape_csv_value( $data[3] ?? '' ),
-				'last_edited_by' => get_current_user_id(),
-			);
-
-			$new_glossary_entry = new GP_Glossary_Entry( $entry_data );
-
-			if ( ! $new_glossary_entry->validate() ) {
-				++$invalid_count;
-				if ( $invalid_count > 10 ) {
+				if ( $count > 10 ) {
 					continue;
 				}
 
-				$term = trim( (string) $entry_data['term'] );
+				$term = $invalid_entry['term'];
+
 				if ( '' === $term ) {
 					/* translators: %d: Row number in the CSV file. */
-					$invalid[] = sprintf( __( 'row %d', 'glotpress' ), $row );
+					$invalid[] = sprintf( __( 'row %d', 'glotpress' ), $invalid_entry['row'] );
 				} else {
 					// Shortened, so a few long terms can't push the message past the size of a cookie.
 					$term = mb_strlen( $term ) > 50 ? mb_substr( $term, 0, 50 ) . '…' : $term;
 
 					/* translators: 1: Glossary term. 2: Row number in the CSV file. */
-					$invalid[] = sprintf( __( '"%1$s" (row %2$d)', 'glotpress' ), esc_html( $term ), $row );
-				}
-				continue;
-			} else {
-				// Same identity as an entry added in the editor. Entries without a translation store NULL.
-				$entry_exists = GP::$glossary_entry->find_one(
-					array(
-						'glossary_id'    => $glossary_id,
-						'term'           => $new_glossary_entry->term,
-						'translation'    => '' === (string) $new_glossary_entry->translation ? array( '', null ) : $new_glossary_entry->translation,
-						'part_of_speech' => $new_glossary_entry->part_of_speech,
-					)
-				);
-				if ( $entry_exists ) {
-					++$existing;
-					continue;
-				}
-				$created_glossary_entry = GP::$glossary_entry->create_and_select( $new_glossary_entry );
-				if ( $created_glossary_entry ) {
-					++$glossary_entries;
+					$invalid[] = sprintf( __( '"%1$s" (row %2$d)', 'glotpress' ), esc_html( $term ), $invalid_entry['row'] );
 				}
 			}
-		}
 
-		fclose( $f );
-
-		$skipped = array();
-		if ( $invalid_count ) {
-			if ( $invalid_count > count( $invalid ) ) {
+			if ( $count > count( $invalid ) ) {
 				/* translators: %d: Number of further skipped entries. */
-				$invalid[] = sprintf( __( '%d more', 'glotpress' ), $invalid_count - count( $invalid ) );
+				$invalid[] = sprintf( __( '%d more', 'glotpress' ), $count - count( $invalid ) );
 			}
+
 			$listed = wp_sprintf( '%l', $invalid );
 
 			$skipped[] = sprintf(
 				/* translators: 1: Number of skipped entries. 2: List of skipped entries. */
-				_n( '%1$d entry was skipped because it is invalid: %2$s.', '%1$d entries were skipped because they are invalid: %2$s.', $invalid_count, 'glotpress' ),
-				$invalid_count,
+				_n( '%1$d entry was skipped because it is invalid: %2$s.', '%1$d entries were skipped because they are invalid: %2$s.', $count, 'glotpress' ),
+				$count,
 				$listed
 			);
 		}
 
-		if ( $existing ) {
+		if ( $result['existing'] ) {
 			$skipped[] = sprintf(
 				/* translators: %d: Number of skipped entries. */
-				_n( '%d entry was skipped because it already exists.', '%d entries were skipped because they already exist.', $existing, 'glotpress' ),
-				$existing
+				_n( '%d entry was skipped because it already exists.', '%d entries were skipped because they already exist.', $result['existing'], 'glotpress' ),
+				$result['existing']
 			);
 		}
 
-		return array( $glossary_entries, $skipped );
+		return array( $result['added'], $skipped );
 	}
 }

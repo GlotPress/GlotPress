@@ -151,7 +151,8 @@ function gp_schema_get() {
 		translation varchar(255) DEFAULT NULL,
 		date_modified datetime NOT NULL,
 		last_edited_by bigint(20) NOT NULL,
-		PRIMARY KEY  (id)
+		PRIMARY KEY  (id),
+		KEY glossary_id (glossary_id)
 	) $charset_collate;";
 
 	/*

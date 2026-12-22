@@ -213,6 +213,180 @@ class GP_Glossary_Entry extends GP_Thing {
 	}
 
 	/**
+	 * Characters that make spreadsheet software interpret a cell as a formula.
+	 *
+	 * @since 4.2.0
+	 * @var string[]
+	 */
+	const FORMULA_TRIGGERS = array( '=', '+', '-', '@' );
+
+	/**
+	 * Prevents a cell value from being interpreted as a formula by spreadsheet
+	 * software.
+	 *
+	 * A value that begins with a formula trigger character is prefixed with a
+	 * tab. fputcsv() then wraps the field in double quotes, keeping the tab
+	 * inside the quoted field so the value is rendered as literal text. A tab is
+	 * used rather than a leading single quote because Microsoft Excel does not
+	 * preserve the latter across a save and reopen of the file.
+	 *
+	 * @since 4.2.0
+	 *
+	 * @see GP_Glossary_Entry::unescape_csv_value() Reverses this on import.
+	 *
+	 * @param string $value Cell value.
+	 * @return string Value safe to write to a CSV cell.
+	 */
+	public function escape_csv_value( $value ) {
+		if ( is_string( $value ) && '' !== $value && in_array( $value[0], self::FORMULA_TRIGGERS, true ) ) {
+			return "\t" . $value;
+		}
+
+		return $value;
+	}
+
+	/**
+	 * Reverses escape_csv_value() when a CSV file is read back in.
+	 *
+	 * Removes the leading tab that the export adds in front of a value that
+	 * starts with a formula trigger character, so a value survives an export and
+	 * a re-import unchanged. Only a tab that precedes such a character is
+	 * removed; the export never prefixes any other value.
+	 *
+	 * @since 4.2.0
+	 *
+	 * @see GP_Glossary_Entry::escape_csv_value()
+	 *
+	 * @param string $value Cell value read from the CSV file.
+	 * @return string Value with an export-added tab prefix removed.
+	 */
+	public function unescape_csv_value( $value ) {
+		if ( is_string( $value ) && isset( $value[1] ) && "\t" === $value[0] && in_array( $value[1], self::FORMULA_TRIGGERS, true ) ) {
+			return substr( $value, 1 );
+		}
+
+		return $value;
+	}
+
+	/**
+	 * Reads glossary entries from a CSV file and adds them to a glossary.
+	 *
+	 * The file has a header row and one entry per row: term, translation, part
+	 * of speech, comment. A value the export prefixed with a tab to neutralize
+	 * a formula trigger character is read back without the tab.
+	 *
+	 * This is the one importer both the legacy glossary import screen and the
+	 * REST import endpoints run, so a CSV file behaves identically wherever it
+	 * enters GlotPress. Callers decide how to report the outcome.
+	 *
+	 * @since 4.2.0
+	 *
+	 * @param string $file        The path of the CSV file.
+	 * @param int    $glossary_id The ID of the glossary to add entries to.
+	 * @param string $locale_slug The slug of the locale the file is for.
+	 * @param int    $user_id     The user to record as the last editor of new entries.
+	 * @return array|null|false {
+	 *     The result of the import, null if the file can't be read, false if the header row
+	 *     names another locale.
+	 *
+	 *     @type int   $added    The number of entries added.
+	 *     @type array $invalid  The invalid rows, each `array( 'term' => string, 'row' => int )`.
+	 *                           A row whose term is blank has an empty term.
+	 *     @type int   $existing The number of rows skipped because identical entries exist.
+	 *     @type array $failed   The valid rows which could not be saved, shaped like `$invalid`.
+	 * }
+	 */
+	public function import_entries_from_csv( $file, $glossary_id, $locale_slug, $user_id ) {
+		// Direct file operations on a request-scoped temp file; WP_Filesystem is not loaded
+		// for REST requests.
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+		$f = fopen( $file, 'r' );
+
+		if ( ! $f ) {
+			return null;
+		}
+
+		$data = fgetcsv( $f, 0, ',', '"', '' );
+
+		if ( ! is_array( $data ) ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+			fclose( $f );
+			return null;
+		}
+
+		// We're only parsing one locale per file right now.
+		if ( (string) ( $data[1] ?? '' ) !== (string) $locale_slug ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+			fclose( $f );
+			return false;
+		}
+
+		$added    = 0;
+		$invalid  = array();
+		$existing = 0;
+		$failed   = array();
+		$row      = 1;
+
+		// phpcs:ignore Generic.CodeAnalysis.AssignmentInCondition.FoundInWhileCondition -- The legacy importer reads row by row.
+		while ( ( $data = fgetcsv( $f, 0, ',', '"', '' ) ) !== false ) {
+			++$row;
+
+			// A blank line is read as a single null field.
+			if ( array( null ) === $data ) {
+				continue;
+			}
+
+			// We're only parsing one locale per file right now.
+			if ( count( $data ) > 4 ) {
+				$data = array_splice( $data, 2, -2 );
+			}
+
+			$entry_data = array(
+				'glossary_id'    => $glossary_id,
+				'term'           => $this->unescape_csv_value( $data[0] ?? '' ),
+				'translation'    => $this->unescape_csv_value( $data[1] ?? '' ),
+				'part_of_speech' => $this->unescape_csv_value( $data[2] ?? '' ),
+				'comment'        => $this->unescape_csv_value( $data[3] ?? '' ),
+				'last_edited_by' => $user_id,
+			);
+
+			$new_glossary_entry = new GP_Glossary_Entry( $entry_data );
+
+			if ( ! $new_glossary_entry->validate() ) {
+				$invalid[] = array(
+					'term' => trim( (string) $entry_data['term'] ),
+					'row'  => $row,
+				);
+				continue;
+			}
+
+			// Same identity as an entry added in the editor. Entries without a translation store NULL.
+			$entry_exists = $new_glossary_entry->find_duplicate();
+
+			if ( $entry_exists ) {
+				++$existing;
+				continue;
+			}
+
+			$created_glossary_entry = GP::$glossary_entry->create_and_select( $new_glossary_entry );
+
+			if ( $created_glossary_entry ) {
+				++$added;
+			} else {
+				$failed[] = array(
+					'term' => trim( (string) $entry_data['term'] ),
+					'row'  => $row,
+				);
+			}
+		}
+
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+		fclose( $f );
+
+		return compact( 'added', 'invalid', 'existing', 'failed' );
+	}
+
+	/**
 	 * Sets restriction rules for fields.
 	 *
 	 * @since 1.0.0
@@ -252,6 +426,31 @@ class GP_Glossary_Entry extends GP_Thing {
 		}
 
 		return null;
+	}
+
+	/**
+	 * Finds an identical entry, excluding this entry when updating it.
+	 *
+	 * @since 4.2.0
+	 * @return GP_Glossary_Entry|false The matching entry, or false.
+	 */
+	public function find_duplicate() {
+		$entries = GP::$glossary_entry->find_many(
+			array(
+				'glossary_id'    => $this->glossary_id,
+				'term'           => $this->term,
+				'translation'    => '' === (string) $this->translation ? array( '', null ) : $this->translation,
+				'part_of_speech' => $this->part_of_speech,
+			)
+		);
+
+		foreach ( $entries as $entry ) {
+			if ( (int) $entry->id !== (int) $this->id ) {
+				return $entry;
+			}
+		}
+
+		return false;
 	}
 
 	/**

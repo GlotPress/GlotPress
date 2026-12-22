@@ -29,7 +29,7 @@
  */
 
 define( 'GP_VERSION', '4.1.0' );
-define( 'GP_DB_VERSION', '980' );
+define( 'GP_DB_VERSION', '990' );
 define( 'GP_CACHE_VERSION', '3.0' );
 define( 'GP_ROUTING', true );
 define( 'GP_PLUGIN_FILE', __FILE__ );
@@ -38,6 +38,7 @@ define( 'GP_INC', 'gp-includes/' );
 define( 'GP_WP_REQUIRED_VERSION', '4.6' );
 define( 'GP_PHP_REQUIRED_VERSION', '7.4' );
 define( 'GP_SCRIPT_DEBUG', true );
+define( 'GP_REST_NAMESPACE', 'glotpress/v1' );
 /**
  * Displays an admin notice on the plugins page that GlotPress has been disabled and why..
  *

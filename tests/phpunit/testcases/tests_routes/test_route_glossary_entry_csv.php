@@ -130,6 +130,48 @@ class GP_Test_Route_Glossary_Entry_Csv extends GP_UnitTestCase_Route {
 		);
 	}
 
+	function test_import_maps_a_row_with_extra_columns_from_its_middle_cells() {
+		wp_set_current_user( $this->factory->user->create() );
+
+		$set      = $this->factory->translation_set->create_with_project_and_locale();
+		$glossary = GP::$glossary->create( array( 'translation_set_id' => $set->id ) );
+		$file     = $this->create_csv( $set->locale, array( array( 'a', 'b', 'house', 'Haus', 'noun', 'A comment', 'c', 'd' ) ) );
+
+		list( $count, $skipped ) = $this->read_glossary_entries( $file, $glossary->id, $set->locale );
+
+		$this->assertSame( 1, $count );
+		$this->assertSame( array(), $skipped );
+
+		$entries = GP::$glossary_entry->by_glossary_id( $glossary->id );
+		$this->assertSame( 'house', $entries[0]->term );
+		$this->assertSame( 'Haus', $entries[0]->translation );
+		$this->assertSame( 'A comment', $entries[0]->comment );
+	}
+
+	function test_import_does_not_list_a_failed_insert_as_invalid() {
+		global $wpdb;
+
+		wp_set_current_user( $this->factory->user->create() );
+
+		$set      = $this->factory->translation_set->create_with_project_and_locale();
+		$glossary = GP::$glossary->create( array( 'translation_set_id' => $set->id ) );
+		$file     = $this->create_csv( $set->locale, array( array( 'house', 'Haus', 'noun', '' ) ) );
+
+		$fail_insert = static function ( $query ) use ( $wpdb ) {
+			return 0 === strpos( $query, "INSERT INTO `{$wpdb->gp_glossary_entries}`" ) ? 'SELECT * FROM gp_no_such_table' : $query;
+		};
+		add_filter( 'query', $fail_insert );
+		$suppress = $wpdb->suppress_errors();
+
+		list( $count, $skipped ) = $this->read_glossary_entries( $file, $glossary->id, $set->locale );
+
+		$wpdb->suppress_errors( $suppress );
+		remove_filter( 'query', $fail_insert );
+
+		$this->assertSame( 0, $count );
+		$this->assertSame( array(), $skipped );
+	}
+
 	private function create_csv( $locale, $rows ) {
 		$file = tempnam( sys_get_temp_dir(), 'gp-glossary' );
 		$f    = fopen( $file, 'w' );
