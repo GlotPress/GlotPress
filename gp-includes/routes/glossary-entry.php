@@ -42,25 +42,19 @@ class GP_Route_Glossary_Entry extends GP_Route_Main {
 			return $this->die_with_404();
 		}
 
-		$glossary = GP::$glossary->by_set_or_parent_project( $translation_set, $project );
-
-		// API requests can ask for the glossary used by the translation editor, which includes the locale glossary.
-		$extended        = $this->api && '1' === gp_get( 'extended' );
-		$locale_glossary = false;
+		// API requests can ask for the glossaries used by the translation editor, which include the locale glossary.
+		$extended = $this->api && '1' === gp_get( 'extended' );
 		if ( $extended ) {
-			$locale_glossary = GP::$glossary->by_locale_and_set_slug( $locale_slug, $translation_set_slug );
-
-			if ( ! $glossary ) {
-				$glossary        = $locale_glossary;
-				$locale_glossary = false;
-			} elseif ( $locale_glossary && $locale_glossary->id === $glossary->id ) {
-				$locale_glossary = false;
-			}
+			$glossaries = GP::$glossary->all_for_translation_set( $translation_set, $project );
+		} else {
+			$glossaries = array_filter( array( GP::$glossary->by_set_or_parent_project( $translation_set, $project ) ) );
 		}
 
-		if ( ! $glossary ) {
+		if ( ! $glossaries ) {
 			return $this->die_with_404();
 		}
+
+		$glossary = $glossaries[0];
 
 		$term = '';
 		if ( $this->api ) {
@@ -68,17 +62,13 @@ class GP_Route_Glossary_Entry extends GP_Route_Main {
 			$term = is_string( $term ) ? trim( $term ) : '';
 		}
 
-		$glossary_entries = $this->get_glossary_entries( $glossary, $term );
-
-		if ( $locale_glossary ) {
-			$glossary_entries = GP_Glossary::merge_entries( $glossary_entries, $this->get_glossary_entries( $locale_glossary, $term ) );
+		$glossary_entries = array();
+		foreach ( $glossaries as $source_glossary ) {
+			$glossary_entries = GP_Glossary::merge_entries( $glossary_entries, $this->get_glossary_entries( $source_glossary, $term ) );
 		}
 
 		if ( $this->api ) {
-			$last_modified = max(
-				GP::$glossary_entry->last_modified( $glossary ),
-				$locale_glossary ? GP::$glossary_entry->last_modified( $locale_glossary ) : ''
-			);
+			$last_modified = max( array_map( array( GP::$glossary_entry, 'last_modified' ), $glossaries ) );
 
 			if ( $last_modified ) {
 				$this->header( 'Last-Modified: ' . gmdate( 'D, d M Y H:i:s', gp_gmt_strtotime( $last_modified ) ) . ' GMT' );
