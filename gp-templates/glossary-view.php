@@ -131,10 +131,10 @@ if ( $glossary_description ) {
 
 <p class="clear actionlist">
 	<?php if ( $can_edit ) : ?>
-		<?php echo gp_link( gp_url_join( gp_url_project_locale( $project->path, $locale_slug, $translation_set_slug ), array( 'glossary', '-import' ) ), __( 'Import', 'glotpress' ) ); ?>  &bull;
+		<?php echo gp_link( gp_url_join( $glossary->path(), '-import' ), __( 'Import', 'glotpress' ) ); ?>  &bull;
 	<?php endif; ?>
 
-	<?php echo gp_link( gp_url_join( gp_url_project_locale( $project->path, $locale_slug, $translation_set_slug ), array( 'glossary', '-export' ) ), __( 'Export as CSV', 'glotpress' ) ); ?>
+	<?php echo gp_link( gp_url_join( $glossary->path(), '-export' ), __( 'Export as CSV', 'glotpress' ) ); ?>
 </p>
 
 <?php
