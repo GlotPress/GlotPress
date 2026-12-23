@@ -173,6 +173,27 @@ class GP_Glossary extends GP_Thing {
 	}
 
 	/**
+	 * Retrieves the glossaries used to translate a translation set, in order of precedence.
+	 *
+	 * These are the glossary of the project, or of its nearest parent project with one, and the locale glossary.
+	 *
+	 * @since 4.2.0
+	 *
+	 * @param GP_Translation_Set $translation_set The translation set.
+	 * @param GP_Project         $project         The project.
+	 * @return GP_Glossary[] The glossaries, empty if there are none.
+	 */
+	public function all_for_translation_set( $translation_set, $project ) {
+		$glossaries = array(
+			$this->by_set_or_parent_project( $translation_set, $project ),
+			$this->by_locale_and_set_slug( $translation_set->locale, $translation_set->slug ),
+		);
+
+		// Keyed by ID, as the locale glossary is also the project glossary of the virtual locale glossary project.
+		return array_values( array_column( array_filter( $glossaries ), null, 'id' ) );
+	}
+
+	/**
 	 * Get the glossary by set id.
 	 *
 	 * @param int $set_id The translation set ID.

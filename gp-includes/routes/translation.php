@@ -1274,20 +1274,17 @@ class GP_Route_Translation extends GP_Route_Main {
 	 *
 	 * @param  GP_Translation_Set $translation_set Translation set for which to retrieve the glossary.
 	 * @param  GP_Project         $project         Project for finding potential parent projects.
-	 * @return GP_Glossary Extended glossary.
+	 * @return GP_Glossary|false Extended glossary, false if there is none.
 	 */
 	protected function get_extended_glossary( $translation_set, $project ) {
-		$glossary = GP::$glossary->by_set_or_parent_project( $translation_set, $project );
-
-		$locale_glossary = GP::$glossary->by_locale_and_set_slug( $translation_set->locale, $translation_set->slug );
-
-		// Return locale glossary if a project has no glossary.
-		if ( false === $glossary && $locale_glossary instanceof GP_Glossary ) {
-			return $locale_glossary;
+		$glossaries = GP::$glossary->all_for_translation_set( $translation_set, $project );
+		if ( ! $glossaries ) {
+			return false;
 		}
 
-		if ( $glossary instanceof GP_Glossary && $locale_glossary instanceof GP_Glossary && $locale_glossary->id !== $glossary->id ) {
-			$glossary->merge_with_glossary( $locale_glossary );
+		$glossary = array_shift( $glossaries );
+		foreach ( $glossaries as $other_glossary ) {
+			$glossary->merge_with_glossary( $other_glossary );
 		}
 
 		return $glossary;
