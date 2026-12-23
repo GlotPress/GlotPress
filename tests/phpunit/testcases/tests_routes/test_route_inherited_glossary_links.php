@@ -59,6 +59,22 @@ class GP_Test_Route_Inherited_Glossary_Links extends GP_UnitTestCase_Route {
 		$this->assertStringNotContainsString( 'Create Project Glossary', $this->render_translations_page() );
 	}
 
+	function test_translations_page_does_not_offer_an_additional_glossary_as_project_glossary() {
+		$other_glossary = GP::$glossary->create( array( 'translation_set_id' => $this->factory->translation_set->create_with_project_and_locale()->id ) );
+		add_filter(
+			'gp_glossaries_for_translation_set',
+			function () use ( $other_glossary ) {
+				return array( $other_glossary );
+			}
+		);
+		$this->become_validator_for_set( $this->child_set );
+
+		$output = $this->render_translations_page();
+
+		$this->assertStringNotContainsString( '>Project Glossary</a>', $output );
+		$this->assertStringContainsString( 'Create Project Glossary', $output );
+	}
+
 	function test_translations_page_does_not_offer_the_locale_glossary_as_project_glossary() {
 		$locale_set = GP::$translation_set->create(
 			array(

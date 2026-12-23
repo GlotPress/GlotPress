@@ -199,8 +199,24 @@ class GP_Glossary extends GP_Thing {
 			$this->by_locale_and_set_slug( $translation_set->locale, $translation_set->slug ),
 		);
 
+		/**
+		 * Filters the glossaries used to translate a translation set.
+		 *
+		 * Allows adding other glossaries, like the one of a plugin that the project depends on. They only apply to
+		 * the translation editor and to extended API requests, and aren't shown as the glossary of the project.
+		 *
+		 * @since 4.2.0
+		 *
+		 * @param GP_Glossary[]      $glossaries      The glossaries, in order of precedence. An entry of an earlier
+		 *                                            glossary replaces those with the same term and part of speech in
+		 *                                            the later ones.
+		 * @param GP_Translation_Set $translation_set The translation set.
+		 * @param GP_Project         $project         The project.
+		 */
+		$glossaries = apply_filters( 'gp_glossaries_for_translation_set', array_values( array_filter( $glossaries ) ), $translation_set, $project );
+
 		// Keyed by ID, as the locale glossary is also the project glossary of the virtual locale glossary project.
-		return array_values( array_column( array_filter( $glossaries ), null, 'id' ) );
+		return array_values( array_column( $glossaries, null, 'id' ) );
 	}
 
 	/**

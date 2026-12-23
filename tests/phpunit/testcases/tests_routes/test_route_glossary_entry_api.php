@@ -69,6 +69,28 @@ class GP_Test_Route_Glossary_Entry_Api extends GP_UnitTestCase_Route {
 		return $project;
 	}
 
+	function create_other_project_glossary() {
+		$other_set = $this->factory->translation_set->create_with_project(
+			array(
+				'locale' => $this->set->locale,
+				'slug'   => $this->set->slug,
+			)
+		);
+
+		return GP::$glossary->create( array( 'translation_set_id' => $other_set->id ) );
+	}
+
+	function insert_glossary_after_the_project_glossary( $glossary ) {
+		add_filter(
+			'gp_glossaries_for_translation_set',
+			function ( $glossaries ) use ( $glossary ) {
+				array_splice( $glossaries, 1, 0, array( $glossary ) );
+
+				return $glossaries;
+			}
+		);
+	}
+
 	function set_date_modified( $entry, $date ) {
 		global $wpdb;
 
@@ -268,6 +290,52 @@ class GP_Test_Route_Glossary_Entry_Api extends GP_UnitTestCase_Route {
 		$translations = wp_list_pluck( $response->entries, 'translation', 'term' );
 		$this->assertSame( 'extension', $translations['plugin'] );
 		$this->assertSame( 'thème', $translations['theme'] );
+	}
+
+	function test_api_extended_includes_additional_glossaries_in_the_filtered_order() {
+		$locale_glossary = $this->create_locale_glossary();
+		$this->create_entry( $locale_glossary, 'plugin', 'noun', 'module' );
+		$this->create_entry( $locale_glossary, 'order', 'noun', 'ordre' );
+		$this->create_entry( $locale_glossary, 'theme', 'noun', 'thème' );
+
+		$other_glossary = $this->create_other_project_glossary();
+		$this->create_entry( $other_glossary, 'plugin', 'noun', 'greffon' );
+		$other_entry = $this->create_entry( $other_glossary, 'order', 'noun', 'commande' );
+		$this->set_date_modified( $other_entry, '2099-06-15 12:30:00' );
+
+		$this->insert_glossary_after_the_project_glossary( $other_glossary );
+
+		$_GET['extended'] = '1';
+		$response         = $this->get_glossary();
+
+		$this->assertSame(
+			array( $this->glossary->id, $other_glossary->id, $locale_glossary->id ),
+			wp_list_pluck( $response->glossaries, 'id' )
+		);
+
+		$translations = wp_list_pluck( $response->entries, 'translation', 'term' );
+		$this->assertSame( 'extension', $translations['plugin'] );
+		$this->assertSame( 'commande', $translations['order'] );
+		$this->assertSame( 'thème', $translations['theme'] );
+		$this->assertSame( 'Mon, 15 Jun 2099 12:30:00 GMT', trim( $this->route->headers['Last-Modified'] ) );
+	}
+
+	function test_api_without_extended_ignores_additional_glossaries() {
+		$this->insert_glossary_after_the_project_glossary( $this->create_other_project_glossary() );
+
+		$response = $this->get_glossary();
+
+		$this->assertSame( array( $this->glossary->id ), wp_list_pluck( $response->glossaries, 'id' ) );
+	}
+
+	function test_api_extended_lists_a_glossary_added_twice_only_once() {
+		$this->insert_glossary_after_the_project_glossary( $this->glossary );
+
+		$_GET['extended'] = '1';
+		$response         = $this->get_glossary();
+
+		$this->assertSame( array( $this->glossary->id ), wp_list_pluck( $response->glossaries, 'id' ) );
+		$this->assertCount( 3, $response->entries );
 	}
 
 	function test_api_without_extended_ignores_the_locale_glossary() {

@@ -2424,6 +2424,65 @@ class GP_Test_Template_Helper_Functions extends GP_UnitTestCase {
 	}
 
 	/**
+	 * Only the entries of the locale glossary are marked as such, not those of another project's glossary.
+	 *
+	 * @dataProvider data_glossaries_with_locale_labels
+	 */
+	function test_map_glossary_entries_only_marks_entries_of_the_locale_glossary_as_such( $expected ) {
+		$set        = $this->factory->translation_set->create_with_project_and_locale();
+		$fields     = array( 'locale' => $set->locale, 'slug' => $set->slug );
+		$other_set  = $this->factory->translation_set->create_with_project( $fields );
+		$locale_set = $this->factory->translation_set->create( $fields + array( 'project_id' => 0 ) );
+
+		$glossaries = array();
+		foreach ( array( 'project' => $set, 'other' => $other_set, 'locale' => $locale_set ) as $term => $glossary_set ) {
+			$glossaries[ $term ] = GP::$glossary->create_and_select( array( 'translation_set_id' => $glossary_set->id ) );
+			GP::$glossary_entry->create(
+				array(
+					'glossary_id'    => $glossaries[ $term ]->id,
+					'term'           => $term,
+					'part_of_speech' => 'noun',
+					'translation'    => $term,
+					'last_edited_by' => 1,
+				)
+			);
+		}
+
+		$used     = array_keys( $expected );
+		$glossary = $glossaries[ array_shift( $used ) ];
+		foreach ( $used as $term ) {
+			$glossary->merge_with_glossary( $glossaries[ $term ] );
+		}
+
+		$entry = map_glossary_entries_to_translation_originals(
+			new Translation_Entry( array( 'singular' => 'project other locale', 'plural' => 'project other locale' ) ),
+			$glossary
+		);
+
+		foreach ( array( $entry->singular_glossary_markup, $entry->plural_glossary_markup ) as $markup ) {
+			preg_match_all( '/data-translations="([^"]+)"/', $markup, $matches );
+			$labels = array();
+			foreach ( $matches[1] as $data ) {
+				$translation                           = json_decode( htmlspecialchars_decode( $data, ENT_QUOTES ) )[0];
+				$labels[ $translation->translation ] = $translation->locale_entry;
+			}
+
+			$this->assertEquals( $expected, $labels );
+		}
+	}
+
+	/**
+	 * The label expected for the entries of each glossary, in order of precedence.
+	 */
+	function data_glossaries_with_locale_labels() {
+		return array(
+			'locale glossary last'     => array( array( 'project' => '', 'other' => '', 'locale' => 'Locale Glossary' ) ),
+			'locale glossary first'    => array( array( 'locale' => 'Locale Glossary', 'other' => '' ) ),
+			'only the locale glossary' => array( array( 'locale' => '' ) ),
+		);
+	}
+
+	/**
 	 * Method to test the map_glossary_entries_to_translation_originals() function.
 	 *
 	 * @param string $test_string      The string to test.
