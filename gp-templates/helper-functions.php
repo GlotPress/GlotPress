@@ -99,7 +99,7 @@ function gp_prepare_translation_textarea( $text ) {
  * @return obj The marked up translation entry.
  */
 function map_glossary_entries_to_translation_originals( $translation, $glossary ) {
-	static $terms_search, $glossary_entries_reference, $glossary_entries, $cached_glossary;
+	static $terms_search, $glossary_entries_reference, $glossary_entries, $cached_glossary, $locale_glossary_ids;
 	if ( isset( $terms_search ) && isset( $cached_glossary ) && $cached_glossary === $glossary->id ) {
 		if ( ! $terms_search ) {
 			return $translation;
@@ -111,6 +111,20 @@ function map_glossary_entries_to_translation_originals( $translation, $glossary 
 		if ( empty( $glossary_entries ) ) {
 			$terms_search = false;
 			return $translation;
+		}
+
+		// The entries merged into the glossary can be from the locale glossary or from the one of another project.
+		$locale_glossary_ids = array();
+		foreach ( array_unique( wp_list_pluck( $glossary_entries, 'glossary_id' ) ) as $glossary_id ) {
+			if ( $glossary_id === $glossary->id ) {
+				continue;
+			}
+
+			$merged_glossary = GP::$glossary->get( $glossary_id );
+			$merged_set      = $merged_glossary ? GP::$translation_set->get( $merged_glossary->translation_set_id ) : false;
+			if ( $merged_set && 0 === $merged_set->project_id ) {
+				$locale_glossary_ids[] = $glossary_id;
+			}
 		}
 
 		$suffix_rules              = gp_glossary_suffixes();
@@ -199,7 +213,7 @@ function map_glossary_entries_to_translation_originals( $translation, $glossary 
 
 					// If this is a locale glossary, make a note for the user.
 					$locale_entry = '';
-					if ( $glossary_entry->glossary_id !== $glossary->id ) {
+					if ( in_array( $glossary_entry->glossary_id, $locale_glossary_ids, true ) ) {
 						/* translators: Denotes an entry from the locale glossary in the tooltip */
 						$locale_entry = _x( 'Locale Glossary', 'Bubble', 'glotpress' );
 					}
@@ -260,7 +274,7 @@ function map_glossary_entries_to_translation_originals( $translation, $glossary 
 
 						// If this is a locale glossary, make a note for the user.
 						$locale_entry = '';
-						if ( $glossary_entry->glossary_id !== $glossary->id ) {
+						if ( in_array( $glossary_entry->glossary_id, $locale_glossary_ids, true ) ) {
 							/* translators: Denotes an entry from the locale glossary in the tooltip */
 							$locale_entry = _x( 'Locale Glossary', 'Bubble', 'glotpress' );
 						}
