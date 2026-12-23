@@ -124,6 +124,8 @@ class GP_Glossary extends GP_Thing {
 	 * Get the glossary by set/project.
 	 * If there's no glossary for this specific project, get the nearest parent glossary
 	 *
+	 * @since 4.2.0 Added the `gp_glossary_by_set_or_parent_project` filter.
+	 *
 	 * @param GP_Translation_Set $translation_set The translation set.
 	 * @param GP_Project         $project         The project.
 	 *
@@ -132,25 +134,33 @@ class GP_Glossary extends GP_Thing {
 	public function by_set_or_parent_project( $translation_set, $project ) {
 		$glossary = $this->by_set_id( $translation_set->id );
 
-		if ( ! $glossary && $project->parent_project_id ) {
-			$locale = $translation_set->locale;
-			$slug   = $translation_set->slug;
+		$ancestor = $project;
+		while ( ! $glossary && $ancestor->parent_project_id ) {
+			$ancestor = GP::$project->get( $ancestor->parent_project_id );
+			if ( ! $ancestor ) {
+				break;
+			}
 
-			while ( ! $glossary && $project->parent_project_id ) {
-				$project = GP::$project->get( $project->parent_project_id );
-				if ( ! $project ) {
-					break;
-				}
+			$ancestor_set = GP::$translation_set->by_project_id_slug_and_locale( $ancestor->id, $translation_set->slug, $translation_set->locale );
 
-				$translation_set = GP::$translation_set->by_project_id_slug_and_locale( $project->id, $slug, $locale );
-
-				if ( $translation_set ) {
-					$glossary = $this->by_set_id( $translation_set->id );
-				}
+			if ( $ancestor_set ) {
+				$glossary = $this->by_set_id( $ancestor_set->id );
 			}
 		}
 
-		return $glossary;
+		/**
+		 * Filters the glossary of a project.
+		 *
+		 * Allows a project to use the glossary of another project that isn't one of its parents, like a sibling.
+		 *
+		 * @since 4.2.0
+		 *
+		 * @param GP_Glossary|false  $glossary        The glossary of the project or of its nearest parent project with
+		 *                                            one, false if there is none.
+		 * @param GP_Translation_Set $translation_set The translation set.
+		 * @param GP_Project         $project         The project.
+		 */
+		return apply_filters( 'gp_glossary_by_set_or_parent_project', $glossary, $translation_set, $project );
 	}
 
 	/**
