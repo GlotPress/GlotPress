@@ -73,17 +73,33 @@ $i = 0;
 			)
 		);
 
+		// $glossary can be the locale glossary, so it doesn't tell whether the project has one.
+		$project_glossary = GP::$glossary->by_set_or_parent_project( $translation_set, $project );
+
+		// Entries for an inherited glossary belong there, unless the user can't add them.
+		$can_create_project_glossary = $can_approve
+			&& ( ! $project_glossary || ! GP::$permission->current_user_can( 'approve', 'translation-set', $project_glossary->translation_set_id ) )
+			&& ! GP::$glossary->by_set_id( $translation_set->id );
+
 		// Show separator if both links are shown.
-		if ( ( $locale_glossary || $can_create_locale_glossary ) && ( ( $glossary && $glossary->translation_set_id === $translation_set->id ) || $can_approve ) ) {
+		if ( ( $locale_glossary || $can_create_locale_glossary ) && ( $project_glossary || $can_create_project_glossary ) ) {
 			?>
 			<strong class="separator">•</strong>
 			<?php
 		}
 
 		// Project Glossary link.
-		if ( $glossary && $glossary->translation_set_id === $translation_set->id ) {
-			echo gp_link( $glossary->path(), __( 'Project Glossary', 'glotpress' ), array( 'class' => 'glossary-link' ) );
-		} elseif ( $can_approve ) {
+		if ( $project_glossary ) {
+			echo gp_link( $project_glossary->path(), __( 'Project Glossary', 'glotpress' ), array( 'class' => 'glossary-link' ) );
+		}
+
+		if ( $project_glossary && $can_create_project_glossary ) {
+			?>
+			<strong class="separator">•</strong>
+			<?php
+		}
+
+		if ( $can_create_project_glossary ) {
 			echo gp_link_get( gp_url( '/glossaries/-new', array( 'translation_set_id' => $translation_set->id ) ), __( 'Create Project Glossary', 'glotpress' ), array( 'class' => 'glossary-link' ) );
 		}
 		?>
