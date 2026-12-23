@@ -76,10 +76,8 @@ $i = 0;
 		// $glossary can be the locale glossary, so it doesn't tell whether the project has one.
 		$project_glossary = GP::$glossary->by_set_or_parent_project( $translation_set, $project );
 
-		// Entries for an inherited glossary belong there, unless the user can't add them.
-		$can_create_project_glossary = $can_approve
-			&& ( ! $project_glossary || ! GP::$permission->current_user_can( 'approve', 'translation-set', $project_glossary->translation_set_id ) )
-			&& ! GP::$glossary->by_set_id( $translation_set->id );
+		// An inherited glossary can be replaced by an own one.
+		$can_create_project_glossary = $can_approve && ! GP::$glossary->by_set_id( $translation_set->id );
 
 		// Show separator if both links are shown.
 		if ( ( $locale_glossary || $can_create_locale_glossary ) && ( $project_glossary || $can_create_project_glossary ) ) {

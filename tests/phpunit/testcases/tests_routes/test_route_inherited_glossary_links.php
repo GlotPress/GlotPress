@@ -35,18 +35,14 @@ class GP_Test_Route_Inherited_Glossary_Links extends GP_UnitTestCase_Route {
 		$this->assertStringContainsString( 'href="' . $glossary->path() . '"', $this->render_translations_page() );
 	}
 
-	function test_a_validator_of_the_inherited_glossary_is_not_asked_to_create_another_one() {
+	function test_a_sub_project_that_inherits_a_glossary_can_still_get_its_own() {
 		GP::$glossary->create( array( 'translation_set_id' => $this->parent_set->id ) );
 		$this->become_validator_for_set( $this->parent_set );
 
-		$this->assertStringNotContainsString( 'Create Project Glossary', $this->render_translations_page() );
-	}
+		$output = $this->render_translations_page();
 
-	function test_a_validator_of_the_sub_project_only_can_still_create_a_glossary() {
-		GP::$glossary->create( array( 'translation_set_id' => $this->parent_set->id ) );
-		$this->become_validator_for_set( $this->child_set );
-
-		$this->assertStringContainsString( 'Create Project Glossary', $this->render_translations_page() );
+		$this->assertStringContainsString( '>Project Glossary</a>', $output );
+		$this->assertStringContainsString( 'Create Project Glossary', $output );
 	}
 
 	function test_no_glossary_can_be_created_for_a_set_whose_own_one_was_replaced_by_the_filter() {
