@@ -276,6 +276,17 @@ class GP_Route_Translation extends GP_Route_Main {
 		$bulk_action         = gp_url_join( $url, '-bulk' );
 		$word_count_type     = $locale->word_count_type;
 
+		// Approvers filtering by a user can reject all of that user's waiting translations at once.
+		$filtered_user         = false;
+		$filtered_user_waiting = 0;
+		if ( $can_approve && ! $this->api && gp_array_get( $filters, 'user_login' ) ) {
+			$filtered_user = get_user_by( 'login', $filters['user_login'] );
+		}
+		if ( $filtered_user ) {
+			list( , $filtered_user_waiting ) = $this->get_waiting_translations_by_user( $project, $translation_set, $filtered_user, 1 );
+		}
+		$reject_waiting_by_user_action = gp_url_join( $url, '-reject-waiting-by-user' );
+
 		// Add action to use different font for translations.
 		add_action(
 			'gp_head',
@@ -1086,6 +1097,127 @@ class GP_Route_Translation extends GP_Route_Main {
 		}
 
 		return $this->edit_single_translation( $project_path, $locale_slug, $translation_set_slug, array( $this, 'set_status_edit_function' ) );
+	}
+
+	/**
+	 * Rejects all waiting translations of one user in a translation set.
+	 *
+	 * Unlike the bulk actions, this is not limited to the translations shown on the current page.
+	 *
+	 * @since 4.2.0
+	 *
+	 * @param string $project_path         The project path.
+	 * @param string $locale_slug          The locale slug.
+	 * @param string $translation_set_slug The translation set slug.
+	 */
+	public function reject_waiting_by_user_post( $project_path, $locale_slug, $translation_set_slug ) {
+		$project = GP::$project->by_path( $project_path );
+		$locale  = GP_Locales::by_slug( $locale_slug );
+
+		if ( ! $project || ! $locale ) {
+			return $this->die_with_404();
+		}
+
+		$translation_set = GP::$translation_set->by_project_id_slug_and_locale( $project->id, $translation_set_slug, $locale_slug );
+
+		if ( ! $translation_set ) {
+			return $this->die_with_404();
+		}
+
+		if ( $this->invalid_nonce_and_redirect( 'reject-waiting-by-user' ) ) {
+			return;
+		}
+
+		if ( $this->cannot_and_redirect( 'approve', 'translation-set', $translation_set->id ) ) {
+			return;
+		}
+
+		$user_login = gp_post( 'user_login' );
+		$user       = is_string( $user_login ) ? get_user_by( 'login', $user_login ) : false;
+
+		if ( ! $user ) {
+			$this->redirect_with_error( __( 'The user does not exist.', 'glotpress' ) );
+			return;
+		}
+
+		// One batch per request keeps a large set within the time limit; the next request continues.
+		list( $rows, $waiting ) = $this->get_waiting_translations_by_user( $project, $translation_set, $user, 1000 );
+
+		$translations = array();
+		if ( $rows ) {
+			$translations = GP::$translation->many(
+				'SELECT * FROM ' . GP::$translation->table . " WHERE status = 'waiting' AND id IN (" . implode( ',', array_map( 'intval', wp_list_pluck( $rows, 'id' ) ) ) . ')'
+			);
+		}
+
+		$rejected = 0;
+		foreach ( $translations as $translation ) {
+			if ( $translation->set_status( 'rejected' ) ) {
+				++$rejected;
+			}
+		}
+
+		$this->successes[] = sprintf(
+			/* translators: 1: Translations count, 2: User login. */
+			_n( '%1$d waiting translation by %2$s was rejected.', '%1$d waiting translations by %2$s were rejected.', $rejected, 'glotpress' ),
+			$rejected,
+			$user->user_login
+		);
+
+		$not_rejected = count( $translations ) - $rejected;
+		if ( $not_rejected ) {
+			$this->errors[] = sprintf(
+				/* translators: %d: Translations count. */
+				_n( '%d translation could not be rejected.', '%d translations could not be rejected.', $not_rejected, 'glotpress' ),
+				$not_rejected
+			);
+		}
+
+		$still_waiting = $waiting - $rejected;
+		if ( $still_waiting > 0 ) {
+			$this->notices[] = sprintf(
+				/* translators: %d: Translations count. */
+				_n( '%d more translation is still waiting. Use Reject all waiting again to continue.', '%d more translations are still waiting. Use Reject all waiting again to continue.', $still_waiting, 'glotpress' ),
+				$still_waiting
+			);
+		}
+
+		$this->redirect();
+	}
+
+	/**
+	 * Gets one user's waiting translations in a translation set, as the translations list shows them.
+	 *
+	 * @since 4.2.0
+	 *
+	 * @param GP_Project         $project         The project.
+	 * @param GP_Translation_Set $translation_set The translation set.
+	 * @param WP_User            $user            The user.
+	 * @param int                $per_page        How many translations to return.
+	 * @return array {
+	 *     @type object[] $0 Up to `$per_page` rows from GP_Translation::for_translation().
+	 *     @type int      $1 The number of all matching translations.
+	 * }
+	 */
+	private function get_waiting_translations_by_user( $project, $translation_set, $user, $per_page ) {
+		$previous_per_page         = GP::$translation->per_page;
+		GP::$translation->per_page = $per_page;
+
+		$rows = GP::$translation->for_translation(
+			$project,
+			$translation_set,
+			1,
+			array(
+				'user_login' => $user->user_login,
+				'status'     => 'waiting',
+			)
+		);
+
+		$total = (int) GP::$translation->found_rows;
+
+		GP::$translation->per_page = $previous_per_page;
+
+		return array( $rows, $total );
 	}
 
 	/**
