@@ -115,14 +115,16 @@ function map_glossary_entries_to_translation_originals( $translation, $glossary 
 
 		// The entries merged into the glossary can be from the locale glossary or from the one of another project.
 		$locale_glossary_ids = array();
-		foreach ( array_unique( wp_list_pluck( $glossary_entries, 'glossary_id' ) ) as $glossary_id ) {
-			if ( $glossary_id === $glossary->id ) {
+		$glossary_ids        = array_unique( wp_list_pluck( $glossary_entries, 'glossary_id' ) );
+		foreach ( $glossary_ids as $glossary_id ) {
+			// Without entries of another glossary, there is nothing to tell apart.
+			if ( $glossary_id === $glossary->id && 1 === count( $glossary_ids ) ) {
 				continue;
 			}
 
-			$merged_glossary = GP::$glossary->get( $glossary_id );
-			$merged_set      = $merged_glossary ? GP::$translation_set->get( $merged_glossary->translation_set_id ) : false;
-			if ( $merged_set && 0 === $merged_set->project_id ) {
+			$entry_glossary = GP::$glossary->get( $glossary_id );
+			$entry_set      = $entry_glossary ? GP::$translation_set->get( $entry_glossary->translation_set_id ) : false;
+			if ( $entry_set && 0 === $entry_set->project_id ) {
 				$locale_glossary_ids[] = $glossary_id;
 			}
 		}

@@ -2425,8 +2425,10 @@ class GP_Test_Template_Helper_Functions extends GP_UnitTestCase {
 
 	/**
 	 * Only the entries of the locale glossary are marked as such, not those of another project's glossary.
+	 *
+	 * @dataProvider data_glossaries_with_locale_labels
 	 */
-	function test_map_glossary_entries_only_marks_entries_of_the_locale_glossary_as_such() {
+	function test_map_glossary_entries_only_marks_entries_of_the_locale_glossary_as_such( $expected ) {
 		$set        = $this->factory->translation_set->create_with_project_and_locale();
 		$fields     = array( 'locale' => $set->locale, 'slug' => $set->slug );
 		$other_set  = $this->factory->translation_set->create_with_project( $fields );
@@ -2446,12 +2448,15 @@ class GP_Test_Template_Helper_Functions extends GP_UnitTestCase {
 			);
 		}
 
-		$glossaries['project']->merge_with_glossary( $glossaries['other'] );
-		$glossaries['project']->merge_with_glossary( $glossaries['locale'] );
+		$used     = array_keys( $expected );
+		$glossary = $glossaries[ array_shift( $used ) ];
+		foreach ( $used as $term ) {
+			$glossary->merge_with_glossary( $glossaries[ $term ] );
+		}
 
 		$entry = map_glossary_entries_to_translation_originals(
 			new Translation_Entry( array( 'singular' => 'project other locale', 'plural' => 'project other locale' ) ),
-			$glossaries['project']
+			$glossary
 		);
 
 		foreach ( array( $entry->singular_glossary_markup, $entry->plural_glossary_markup ) as $markup ) {
@@ -2462,8 +2467,19 @@ class GP_Test_Template_Helper_Functions extends GP_UnitTestCase {
 				$labels[ $translation->translation ] = $translation->locale_entry;
 			}
 
-			$this->assertSame( array( 'project' => '', 'other' => '', 'locale' => 'Locale Glossary' ), $labels );
+			$this->assertEquals( $expected, $labels );
 		}
+	}
+
+	/**
+	 * The label expected for the entries of each glossary, in order of precedence.
+	 */
+	function data_glossaries_with_locale_labels() {
+		return array(
+			'locale glossary last'     => array( array( 'project' => '', 'other' => '', 'locale' => 'Locale Glossary' ) ),
+			'locale glossary first'    => array( array( 'locale' => 'Locale Glossary', 'other' => '' ) ),
+			'only the locale glossary' => array( array( 'locale' => '' ) ),
+		);
 	}
 
 	/**
