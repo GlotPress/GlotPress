@@ -73,7 +73,7 @@ jQuery( function( $ ) {
 
 	// Delegated, so rows the editor replaces after saving keep working.
 	$( 'table#translations' ).on( 'click', 'tbody > tr > .checkbox :checkbox', function( e ) {
-		var checks, first, last, checked, sliced, unchecked;
+		var checks, first, last, checked, sliced, hidden, unchecked;
 
 		if ( e.shiftKey && lastClicked ) {
 			checks = $( this ).closest( 'table' ).find( ':checkbox' );
@@ -82,13 +82,10 @@ jQuery( function( $ ) {
 			checked = $( this ).prop( 'checked' );
 			if ( 0 < first && 0 < last && first !== last ) {
 				sliced = ( last > first ) ? checks.slice( first, last ) : checks.slice( last, first );
-				sliced.prop( 'checked', function() {
-					if ( $( this ).closest( 'tr' ).is( ':visible' ) ) {
-						return checked;
-					}
-
-					return false;
-				} );
+				// Find the hidden rows before changing any checkbox, alternating both forces a layout per row.
+				hidden = sliced.filter( ':hidden' );
+				sliced.prop( 'checked', checked );
+				hidden.prop( 'checked', false );
 			}
 		}
 		lastClicked = this;
@@ -102,21 +99,16 @@ jQuery( function( $ ) {
 	$( 'thead, tfoot' ).find( '.checkbox :checkbox' ).click( function( e ) {
 		var c = $( this ).prop( 'checked' ),
 			kbtoggle = 'undefined' === typeof toggleWithKeyboard ? false : toggleWithKeyboard,
-			toggle = e.shiftKey || kbtoggle;
+			toggle = e.shiftKey || kbtoggle,
+			checks = $( this ).closest( 'table' ).children( 'tbody' ).filter( ':visible' )
+				.children().children( '.checkbox' ).find( ':checkbox' ),
+			// Find the hidden rows before changing any checkbox, alternating both forces a layout per row.
+			hidden = checks.filter( ':hidden' );
 
-		$( this ).closest( 'table' ).children( 'tbody' ).filter( ':visible' )
-			.children().children( '.checkbox' ).find( ':checkbox' )
-			.prop( 'checked', function() {
-				if ( $( this ).closest( 'tr' ).is( ':hidden' ) ) {
-					return false;
-				}
-				if ( toggle ) {
-					return $( this ).prop( 'checked' );
-				} else if ( c ) {
-					return true;
-				}
-				return false;
-			} );
+		if ( ! toggle ) {
+			checks.prop( 'checked', c );
+		}
+		hidden.prop( 'checked', false );
 
 		$( this ).closest( 'table' ).children( 'thead,  tfoot' ).filter( ':visible' )
 			.children().children( '.checkbox' ).find( ':checkbox' )
