@@ -857,6 +857,29 @@ class GP_Test_Template_Helper_Functions extends GP_UnitTestCase {
 	}
 
 	/**
+	 * Expects highlighting each zero width character wherever it is, as they can't be seen at all.
+	 */
+	function test_prepare_original_with_zero_width_characters() {
+		$test_string     = "\u{FEFF}Image and\u{200B}\u{200B}word\u{2060}joiner";
+		$expected_result = $this->highlight_zero_width_character( "\u{FEFF}", 'Zero width no-break space (byte order mark)' ) . 'Image and' . $this->highlight_zero_width_character( "\u{200B}", 'Zero width space' ) . $this->highlight_zero_width_character( "\u{200B}", 'Zero width space' ) . 'word' . $this->highlight_zero_width_character( "\u{2060}", 'Word joiner' ) . 'joiner';
+
+		$orig = prepare_original( esc_translation( $test_string ) );
+
+		$this->assertEquals( $expected_result, $orig );
+	}
+
+	/**
+	 * Expects leaving the joiners that scripts and emoji need unmarked, as a mark would split them.
+	 */
+	function test_prepare_original_without_marking_zero_width_joiners() {
+		$test_string = "می\u{200C}خواهم \u{1F469}\u{200D}\u{1F4BB}";
+
+		$orig = prepare_original( esc_translation( $test_string ) );
+
+		$this->assertEquals( $test_string, $orig );
+	}
+
+	/**
 	 * Expects highlighting placeholders in strings.
 	 */
 	function test_prepare_original_with_placeholders_bounded_by_words() {
@@ -2485,6 +2508,10 @@ class GP_Test_Template_Helper_Functions extends GP_UnitTestCase {
 
 	function highlight_non_breaking_spaces( $spaces, $title = 'Non-breaking space' ) {
 		return '<span class="invisible-spaces non-breaking-spaces" title="' . $title . '">' . $spaces . '</span>';
+	}
+
+	function highlight_zero_width_character( $character, $title ) {
+		return '<span class="invisible-spaces zero-width-characters" title="' . $title . '">' . $character . '</span>';
 	}
 
 	/**
