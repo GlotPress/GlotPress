@@ -625,6 +625,174 @@ class GP_Test_Route_Translation extends GP_UnitTestCase_Route {
 		$this->route->bulk_post( $set->project->path, $set->locale, $set->slug );
 	}
 
+	/**
+	 * @dataProvider data_glossary_changes
+	 */
+	function test_bulk_glossary_changes_checks_the_terms( $singular, $plural, $translations, $expected_status ) {
+		$set = $this->create_set_with_glossary(
+			array(
+				array( 'post', 'noun', 'artigo' ),
+				array( 'post', 'verb', 'publicar' ),
+				array( 'menu', 'noun', "\u{00C9}cran & \"menu\"" ),
+				array( 'widget', 'noun', '' ),
+			)
+		);
+
+		$translation = $this->create_translation( $set, 'waiting', $singular, $plural, $translations );
+
+		$this->bulk_glossary_changes( $set, array( $translation ) );
+
+		$this->assertSame( $expected_status, GP::$translation->get( $translation->id )->status );
+	}
+
+	function data_glossary_changes() {
+		return array(
+			'missing term'                     => array( 'Edit post', null, array( 'Editar texto' ), 'changesrequested' ),
+			'present term'                     => array( 'Edit post', null, array( 'Editar artigo' ), 'waiting' ),
+			'other entry of the term'          => array( 'Post now', null, array( 'Publicar agora' ), 'waiting' ),
+			'suffixed term missing'            => array( 'All posts', null, array( 'Todos' ), 'changesrequested' ),
+			'one of two terms missing'         => array( 'Post menu', null, array( 'Artigo' ), 'changesrequested' ),
+			'no term in the original'          => array( 'Hello', null, array( 'Ola' ), 'waiting' ),
+			'other case and special characters' => array( 'Open menu', null, array( "ABRIR \u{00E9}CRAN & \"MENU\"" ), 'waiting' ),
+			'term without a translation'       => array( 'Add widget', null, array( 'Adicionar' ), 'waiting' ),
+			'term in one plural form'          => array( 'One item', '%d posts', array( 'Um', '%d artigos' ), 'waiting' ),
+			'term missing in the plural forms' => array( 'One item', '%d posts', array( 'Um', '%d itens' ), 'changesrequested' ),
+		);
+	}
+
+	function test_bulk_glossary_changes_only_affects_waiting_and_fuzzy_translations() {
+		$set = $this->create_set_with_glossary( array( array( 'post', 'noun', 'artigo' ) ) );
+
+		$translations = array();
+		foreach ( array( 'waiting', 'fuzzy', 'current', 'rejected', 'old' ) as $status ) {
+			$translations[ $status ] = $this->create_translation( $set, $status, "Edit post $status", null, array( 'Editar' ) );
+		}
+
+		$this->bulk_glossary_changes( $set, $translations );
+
+		foreach ( $translations as $status => $translation ) {
+			$expected = in_array( $status, array( 'waiting', 'fuzzy' ), true ) ? 'changesrequested' : $status;
+			$this->assertSame( $expected, GP::$translation->get( $translation->id )->status );
+		}
+		$this->assertThereIsASuccessContaining( '2 translations have changes requested. 3 translations were left unchanged.' );
+	}
+
+	function test_bulk_glossary_changes_uses_the_locale_glossary() {
+		$set        = $this->factory->translation_set->create_with_project_and_locale();
+		$locale_set = $this->factory->translation_set->create( array( 'project_id' => 0, 'locale' => $set->locale, 'slug' => $set->slug ) );
+		$this->become_validator_for_set( $set );
+		$this->create_glossary( $locale_set, array( array( 'post', 'noun', 'artigo' ) ) );
+
+		$translation = $this->create_translation( $set, 'waiting', 'Edit post', null, array( 'Editar' ) );
+		$this->bulk_glossary_changes( $set, array( $translation ) );
+
+		$this->assertSame( 'changesrequested', GP::$translation->get( $translation->id )->status );
+	}
+
+	function test_bulk_glossary_changes_needs_a_glossary() {
+		$set = $this->factory->translation_set->create_with_project_and_locale();
+		$this->become_validator_for_set( $set );
+
+		$translation = $this->create_translation( $set, 'waiting', 'Edit post', null, array( 'Editar' ) );
+		$this->bulk_glossary_changes( $set, array( $translation ) );
+
+		$this->assertSame( 'waiting', GP::$translation->get( $translation->id )->status );
+		$this->assertThereIsAnErrorContaining( 'There is no glossary' );
+	}
+
+	function test_bulk_glossary_changes_needs_the_changesrequested_status() {
+		$set         = $this->create_set_with_glossary( array( array( 'post', 'noun', 'artigo' ) ) );
+		$translation = $this->create_translation( $set, 'waiting', 'Edit post', null, array( 'Editar' ) );
+
+		$this->bulk_glossary_changes( $set, array( $translation ), false );
+
+		$this->assertSame( 'waiting', GP::$translation->get( $translation->id )->status );
+		$this->assertThereIsAnErrorContaining( 'not allowed' );
+	}
+
+	function test_bulk_glossary_changes_needs_approval_rights() {
+		$set = $this->create_set_with_glossary( array( array( 'post', 'noun', 'artigo' ) ) );
+
+		$this->set_normal_user_as_current();
+		$translation = $this->create_translation( $set, 'waiting', 'Edit post', null, array( 'Editar' ) );
+		$this->bulk_glossary_changes( $set, array( $translation ) );
+
+		$this->assertSame( 'waiting', GP::$translation->get( $translation->id )->status );
+		$this->assertThereIsAnErrorContaining( 'not allowed' );
+	}
+
+	function test_bulk_glossary_changes_is_only_offered_to_approvers_with_the_status_enabled() {
+		require_once GP_TMPL_PATH . 'helper-functions.php';
+		$set = $this->factory->translation_set->create_with_project_and_locale();
+
+		$toolbar = function ( $can_approve ) use ( $set ) {
+			return get_echo( 'gp_translations_bulk_actions_toolbar', array( '/', false, $set, 'top', $can_approve ) );
+		};
+
+		$this->assertStringNotContainsString( 'changesrequested-glossary', $toolbar( true ) );
+
+		add_filter( 'gp_enable_changesrequested_status', '__return_true' );
+		$this->assertStringContainsString( 'changesrequested-glossary', $toolbar( true ) );
+		$this->assertStringNotContainsString( 'changesrequested-glossary', $toolbar( false ) );
+		remove_filter( 'gp_enable_changesrequested_status', '__return_true' );
+	}
+
+	private function create_set_with_glossary( $entries ) {
+		$set = $this->factory->translation_set->create_with_project_and_locale();
+		$this->become_validator_for_set( $set );
+		$this->create_glossary( $set, $entries );
+
+		return $set;
+	}
+
+	private function create_glossary( $set, $entries ) {
+		$glossary = GP::$glossary->create_and_select( array( 'translation_set_id' => $set->id ) );
+		foreach ( $entries as list( $term, $part_of_speech, $translation ) ) {
+			GP::$glossary_entry->create_and_select(
+				array(
+					'glossary_id'    => $glossary->id,
+					'term'           => $term,
+					'part_of_speech' => $part_of_speech,
+					'translation'    => $translation,
+					'last_edited_by' => get_current_user_id(),
+				)
+			);
+		}
+	}
+
+	private function create_translation( $set, $status, $singular, $plural, $translations ) {
+		$original = $this->factory->original->create( array( 'project_id' => $set->project->id, 'status' => '+active', 'singular' => $singular, 'plural' => $plural ) );
+		$args     = array( 'translation_set_id' => $set->id, 'original_id' => $original->id, 'status' => $status, 'user_id' => get_current_user_id() );
+		foreach ( $translations as $index => $form ) {
+			$args[ "translation_$index" ] = $form;
+		}
+
+		return $this->factory->translation->create( $args );
+	}
+
+	private function bulk_glossary_changes( $set, $translations, $enable_status = true ) {
+		$_POST['bulk'] = array(
+			'action'      => 'changesrequested-glossary',
+			'row-ids'     => implode(
+				',',
+				array_map(
+					function ( $translation ) {
+						return $translation->original_id . '-' . $translation->id;
+					},
+					$translations
+				)
+			),
+			'redirect_to' => '/',
+		);
+		$_REQUEST['_gp_route_nonce'] = wp_create_nonce( 'bulk-actions' );
+
+		if ( $enable_status ) {
+			add_filter( 'gp_enable_changesrequested_status', '__return_true' );
+		}
+		$this->route->bulk_post( $set->project->path, $set->locale, $set->slug );
+		remove_filter( 'gp_enable_changesrequested_status', '__return_true' );
+	}
+
 	function test_export_strips_control_characters() {
 		$set      = $this->factory->translation_set->create_with_project_and_locale();
 		$original = $this->factory->original->create( array( 'project_id' => $set->project->id, 'status' => '+active', 'singular' => 'Save changes' ) );

@@ -519,6 +519,9 @@ class GP_Route_Translation extends GP_Route_Main {
 				case 'copy-original':
 					$this->_bulk_copy_original( $project, $translation_set, $bulk );
 					break;
+				case 'changesrequested-glossary':
+					$this->_bulk_request_glossary_changes( $project, $translation_set, $bulk );
+					break;
 				case 'set-priority':
 					$this->_bulk_set_priority( $project, $bulk );
 			}
@@ -979,6 +982,133 @@ class GP_Route_Translation extends GP_Route_Main {
 				$failed
 			);
 		}
+	}
+
+	/**
+	 * Processes the bulk action to request changes for translations that miss glossary terms.
+	 *
+	 * Only waiting and fuzzy translations are changed, so that current ones stay in use and closed
+	 * ones aren't reopened.
+	 *
+	 * @since 4.2.0
+	 *
+	 * @param GP_Project         $project         The current project.
+	 * @param GP_Translation_Set $translation_set The current translation set.
+	 * @param array              $bulk            The bulk data to process.
+	 */
+	private function _bulk_request_glossary_changes( $project, $translation_set, $bulk ) {
+		// Without the status, the translations would be shown as rejected ones.
+		if ( ! apply_filters( 'gp_enable_changesrequested_status', false ) ) {
+			$this->errors[] = __( 'You are not allowed to do that!', 'glotpress' );
+			return;
+		}
+
+		$glossary = $this->get_extended_glossary( $translation_set, $project );
+		if ( ! $glossary ) {
+			$this->errors[] = __( 'There is no glossary to check the translations against.', 'glotpress' );
+			return;
+		}
+
+		$requested = 0;
+		$unchanged = 0;
+		$failed    = 0;
+
+		foreach ( $bulk['row-ids'] as $row_id ) {
+			$translation = GP::$translation->get( gp_array_get( explode( '-', $row_id ), 1 ) );
+			if ( ! $translation ) {
+				continue;
+			}
+
+			if ( ! in_array( $translation->status, array( 'waiting', 'fuzzy' ), true )
+				|| ! $this->misses_glossary_terms( $translation, $glossary ) ) {
+				++$unchanged;
+				continue;
+			}
+
+			if ( $translation->set_status( 'changesrequested' ) ) {
+				++$requested;
+			} else {
+				++$failed;
+			}
+		}
+
+		$message = sprintf(
+			/* translators: %d: Translations count. */
+			_n( '%d translation has changes requested.', '%d translations have changes requested.', $requested, 'glotpress' ),
+			$requested
+		);
+
+		if ( $unchanged ) {
+			$message .= ' ' . sprintf(
+				/* translators: %d: Translations count. */
+				_n( '%d translation was left unchanged.', '%d translations were left unchanged.', $unchanged, 'glotpress' ),
+				$unchanged
+			);
+		}
+
+		if ( $requested ) {
+			$this->successes[] = $message;
+		} else {
+			$this->notices[] = $message;
+		}
+
+		if ( $failed ) {
+			$this->errors[] = sprintf(
+				/* translators: %s: Translations count. */
+				_n( 'Error with requesting changes in %s translation.', 'Error with requesting changes in %s translations.', $failed, 'glotpress' ),
+				$failed
+			);
+		}
+	}
+
+	/**
+	 * Whether a glossary term of the original has none of its translations in the translation.
+	 *
+	 * @since 4.2.0
+	 *
+	 * @param GP_Translation $translation The translation to check.
+	 * @param GP_Glossary    $glossary    The glossary with the terms.
+	 * @return bool
+	 */
+	private function misses_glossary_terms( $translation, $glossary ) {
+		require_once GP_TMPL_PATH . 'helper-functions.php';
+
+		$original = GP::$original->get( $translation->original_id );
+
+		// Read the terms from the markup of the editor, so that both find the same ones.
+		$marked_up = map_glossary_entries_to_translation_originals(
+			(object) array(
+				'singular' => $original->singular,
+				'plural'   => $original->plural,
+			),
+			$glossary
+		);
+		$markup    = ( $marked_up->singular_glossary_markup ?? '' ) . ( $marked_up->plural_glossary_markup ?? '' );
+		preg_match_all( '/<span class="glossary-word" data-translations="([^"]*)"/', $markup, $matches );
+
+		// Languages use their plural forms differently, so a term may be in any of them.
+		$forms = '';
+		foreach ( range( 0, GP::$translation->get_static( 'number_of_plural_translations' ) - 1 ) as $i ) {
+			$forms .= $translation->{"translation_$i"} . "\n";
+		}
+
+		foreach ( array_unique( $matches[1] ) as $data ) {
+			$entries           = json_decode( htmlspecialchars_decode( $data, ENT_QUOTES ), true );
+			$term_translations = array_filter( array_map( 'trim', wp_list_pluck( $entries, 'translation' ) ), 'strlen' );
+			$found             = array_filter(
+				$term_translations,
+				function ( $term_translation ) use ( $forms ) {
+					// A translation that can't be compared, like one with invalid UTF-8, isn't reported.
+					return 0 !== preg_match( '/' . preg_quote( $term_translation, '/' ) . '/iu', $forms );
+				}
+			);
+
+			if ( $term_translations && ! $found ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

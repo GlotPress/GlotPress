@@ -454,6 +454,9 @@ function gp_translations_bulk_actions_toolbar( $bulk_action, $can_write, $transl
 		<option value="reject"><?php _ex( 'Reject', 'Action', 'glotpress' ); ?></option>
 		<option value="fuzzy"><?php _ex( 'Fuzzy', 'Action', 'glotpress' ); ?></option>
 	<?php if ( $can_approve ) : ?>
+		<?php if ( apply_filters( 'gp_enable_changesrequested_status', false ) ) : // todo: delete when we merge the gp-translation-helpers in GlotPress. ?>
+		<option value="changesrequested-glossary"><?php _ex( 'Request changes if glossary terms are missing', 'Action', 'glotpress' ); ?></option>
+		<?php endif; ?>
 		<option value="copy-original"><?php _ex( 'Copy from original', 'Action', 'glotpress' ); ?></option>
 		<?php if ( $can_write ) : ?>
 		<option value="set-priority" class="hide-if-no-js"><?php _e( 'Set Priority', 'glotpress' ); ?></option>
