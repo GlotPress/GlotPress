@@ -10,4 +10,6 @@
 	<string name="with_amps">me &amp; you are not &amp;amp;</string>
 	<string name="with_comment" comment="Me, myself &amp; Irene">baba</string>
 	<string name="with_escaped_unicode">No posts saved \u2014 yet!</string>
+	<string name="translatable" translatable="true">Translatable string</string>
+	<string name="non_translatable" translatable="false">Non translatable string</string>
 </resources>

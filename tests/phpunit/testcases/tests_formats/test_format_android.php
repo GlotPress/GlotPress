@@ -15,6 +15,7 @@ class GP_Test_Format_Android extends GP_UnitTestCase {
 			array( 'with_amps', 'me & you are not &amp;', 'аз & ти не сме &amp;', '' ),
 			array( 'with_comment', 'baba', 'баба', 'Me, myself & Irene' ),
 			array( 'with_escaped_unicode', 'No posts saved \u2014 yet!', 'Keine Beiträge gespeichert \u2014 noch!', '' ),
+			array( 'translatable', 'Translatable string', 'Строка, доступная для перевода', '' ),
 		);
 	}
 
@@ -154,6 +155,24 @@ class GP_Test_Format_Android extends GP_UnitTestCase {
 			$this->assertEquals( $set['context'], $entry->context );
 			$this->assertEquals( $set['comment'], $entry->extracted_comments );
 		}
+	}
+
+	function test_read_original_translatable() {
+		$translations = $this->android->read_originals_from_file( GP_DIR_TESTDATA . '/originals.android.xml' );
+
+		$translatable_entry = new Translation_Entry( array( 'singular' => 'Translatable string', 'context' => 'translatable' ) );
+		$entry = $translations->translate_entry( $translatable_entry );
+		$this->assertEquals( 'Translatable string', $entry->singular );
+		$this->assertEquals( 'translatable', $entry->context );
+		$this->assertEquals( '', $entry->extracted_comments );
+	}
+
+	function test_read_original_non_translatable() {
+		$translations = $this->android->read_originals_from_file( GP_DIR_TESTDATA . '/originals.android.xml' );
+
+		$translatable_entry = new Translation_Entry( array( 'singular' => 'Non translatable', 'context' => 'non_translatable' ) );
+		$entry = $translations->translate_entry( $translatable_entry );
+		$this->assertEquals( false, $entry );
 	}
 
 	function test_read_translations() {
