@@ -860,8 +860,8 @@ class GP_Test_Template_Helper_Functions extends GP_UnitTestCase {
 	 * Expects highlighting each zero width character wherever it is, as they can't be seen at all.
 	 */
 	function test_prepare_original_with_zero_width_characters() {
-		$test_string     = "\u{FEFF}Image and\u{200B}\u{200B}word\u{2060}joiner";
-		$expected_result = $this->highlight_zero_width_character( "\u{FEFF}", 'Zero width no-break space (byte order mark)' ) . 'Image and' . $this->highlight_zero_width_character( "\u{200B}", 'Zero width space' ) . $this->highlight_zero_width_character( "\u{200B}", 'Zero width space' ) . 'word' . $this->highlight_zero_width_character( "\u{2060}", 'Word joiner' ) . 'joiner';
+		$test_string     = "\u{FEFF}Image and word\u{2060}\u{2060}joiner";
+		$expected_result = $this->highlight_zero_width_character( "\u{FEFF}", 'Zero width no-break space (byte order mark)' ) . 'Image and word' . $this->highlight_zero_width_character( "\u{2060}", 'Word joiner' ) . $this->highlight_zero_width_character( "\u{2060}", 'Word joiner' ) . 'joiner';
 
 		$orig = prepare_original( esc_translation( $test_string ) );
 
@@ -869,10 +869,11 @@ class GP_Test_Template_Helper_Functions extends GP_UnitTestCase {
 	}
 
 	/**
-	 * Expects leaving the joiners that scripts and emoji need unmarked, as a mark would split them.
+	 * Expects leaving the zero width characters that scripts and emoji need unmarked: a mark would split what the
+	 * joiners join, and Khmer, Burmese and Lao use the zero width space between words.
 	 */
-	function test_prepare_original_without_marking_zero_width_joiners() {
-		$test_string = "می\u{200C}خواهم \u{1F469}\u{200D}\u{1F4BB}";
+	function test_prepare_original_without_marking_zero_width_joiners_and_spaces() {
+		$test_string = "می\u{200C}خواهم \u{1F469}\u{200D}\u{1F4BB} ភាសា\u{200B}ខ្មែរ";
 
 		$orig = prepare_original( esc_translation( $test_string ) );
 
