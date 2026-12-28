@@ -1,0 +1,16 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "First"
+msgstr "Primero"
+
+msgid "Second"
+msgstr "Segundo"
+
+msgid "Third"
+msgstr "Tercero"
+This line is not valid PO.
+
+msgid "Fourth"
+msgstr "Cuarto"

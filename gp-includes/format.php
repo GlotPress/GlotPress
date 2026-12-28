@@ -48,6 +48,43 @@ abstract class GP_Format {
 	const LOG_VALUE_MAX_LENGTH = 200;
 
 	/**
+	 * Where the last file read stopped, if it failed and the format can tell.
+	 *
+	 * @since 4.2.0
+	 *
+	 * @var array|null {
+	 *     @type int $line    The line the parser stopped at.
+	 *     @type int $strings The number of strings read before that line.
+	 * }
+	 */
+	protected $read_error = null;
+
+	/**
+	 * Returns a message that says where the last file read stopped.
+	 *
+	 * @since 4.2.0
+	 *
+	 * @return string The message, or an empty string if the last read worked or the format can't tell.
+	 */
+	public function get_read_error_message() {
+		if ( empty( $this->read_error ) ) {
+			return '';
+		}
+
+		return sprintf(
+			/* translators: 1: Line number. 2: Number of strings read before that line. */
+			_n(
+				'The import stopped at line %1$d, after %2$d string was read.',
+				'The import stopped at line %1$d, after %2$d strings were read.',
+				$this->read_error['strings'],
+				'glotpress'
+			),
+			$this->read_error['line'],
+			$this->read_error['strings']
+		);
+	}
+
+	/**
 	 * Generates a string that contains the $entries to export in the specific file format.
 	 *
 	 * @since 1.0.0
