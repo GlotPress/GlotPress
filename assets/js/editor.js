@@ -1,4 +1,4 @@
-/* global $gp_editor_options, $gp, wp, Event */
+/* global $gp_editor_options, $gp, wp, Event, document, window */
 /* eslint camelcase: "off" */
 $gp.editor = (
 	function( $ ) {
