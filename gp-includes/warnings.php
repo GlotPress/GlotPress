@@ -219,7 +219,8 @@ class GP_Builtin_Translation_Warnings {
 			return true;
 		}
 
-		if ( gp_startswith( $original, 'number_format_' ) ) {
+		// Locale settings stored as strings, so the translation is a value rather than a translated sentence.
+		if ( gp_startswith( $original, 'number_format_' ) || 'html_lang_attribute' === $original ) {
 			return true;
 		}
 
