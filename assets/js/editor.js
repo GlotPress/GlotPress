@@ -205,6 +205,7 @@ $gp.editor = (
 					.on( 'click', 'button.close', $gp.editor.hooks.cancel )
 					.on( 'click', 'a.discard-warning', $gp.editor.hooks.discard_warning )
 					.on( 'click', 'button.copy', $gp.editor.hooks.copy )
+					.on( 'click', 'button.copy-permalink', $gp.editor.hooks.copy_permalink )
 					.on( 'click', 'button.inserttab', $gp.editor.hooks.tab )
 					.on( 'click', 'button.insertnl', $gp.editor.hooks.newline )
 					.on( 'click', 'button.placeholder-insert', $gp.editor.hooks.insert_placeholder )
@@ -526,6 +527,35 @@ $gp.editor = (
 
 				link.parents( '.textareas' ).find( 'textarea' ).val( original_text ).focus();
 			},
+			copy_permalink: function( button ) {
+				// The property, unlike the attribute, is always an absolute URL.
+				var url = button.siblings( 'a' ).prop( 'href' );
+				var copied = function() {
+					$gp.notices.success( wp.i18n.__( 'Permalink copied!', 'glotpress' ) );
+				};
+				var failed = function() {
+					$gp.notices.error( wp.i18n.__( 'Could not copy the permalink.', 'glotpress' ) );
+				};
+				var field, success;
+
+				// The Clipboard API is only available in secure contexts.
+				if ( window.navigator.clipboard && window.isSecureContext ) {
+					window.navigator.clipboard.writeText( url ).then( copied, failed );
+					return;
+				}
+
+				field = $( '<textarea>' ).val( url ).insertAfter( button );
+				field.trigger( 'select' );
+				success = document.execCommand( 'copy' );
+				field.remove();
+				button.trigger( 'focus' );
+
+				if ( success ) {
+					copied();
+				} else {
+					failed();
+				}
+			},
 			tab: function( link ) {
 				var text_area = link.parents( '.textareas' ).find( 'textarea' );
 				var cursorPos = text_area.prop( 'selectionStart' );
@@ -582,6 +612,10 @@ $gp.editor = (
 				},
 				copy: function() {
 					$gp.editor.copy( $( this ) );
+					return false;
+				},
+				copy_permalink: function() {
+					$gp.editor.copy_permalink( $( this ) );
 					return false;
 				},
 				tab: function() {

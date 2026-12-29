@@ -42,6 +42,15 @@ class GP_Test_Route_Translation_Row_Preview extends GP_UnitTestCase_Route {
 	}
 
 	/**
+	 * The editor offers a button to copy the permalink next to the link.
+	 */
+	function test_editor_has_a_copy_permalink_button() {
+		$output = $this->render_plural_original( 'none' );
+
+		$this->assertStringContainsString( 'class="button is-small copy-permalink" aria-label="Copy permalink to this original"', $output );
+	}
+
+	/**
 	 * The placeholders of a plural original are marked once in the row preview, as in the singular.
 	 *
 	 * @dataProvider data_glossary
