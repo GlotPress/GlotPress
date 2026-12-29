@@ -47,7 +47,7 @@ class GP_Test_Route_Translation_Row_Preview extends GP_UnitTestCase_Route {
 	function test_editor_has_a_copy_permalink_button() {
 		$output = $this->render_plural_original( 'none' );
 
-		$this->assertStringContainsString( 'class="button is-small copy-permalink" aria-label="Copy permalink to this original"', $output );
+		$this->assertStringContainsString( '<button type="button" class="button is-small copy-permalink" aria-label="Copy permalink to this original"', $output );
 	}
 
 	/**

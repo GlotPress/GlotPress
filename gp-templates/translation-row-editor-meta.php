@@ -21,13 +21,13 @@ if ( $translation->translation_status ) {
 
 	$more_links['translation-permalink'] = '<a tabindex="-1" href="' . esc_url( $translation_permalink ) . '">' . __( 'Permalink to this translation', 'glotpress' ) . '</a>';
 
-	$more_links['translation-permalink'] .= ' <button type="button" tabindex="-1" class="button is-small copy-permalink" aria-label="' . esc_attr__( 'Copy permalink to this translation', 'glotpress' ) . '">' . _x( 'Copy', 'Action', 'glotpress' ) . '</button>';
+	$more_links['translation-permalink'] .= ' <button type="button" class="button is-small copy-permalink" aria-label="' . esc_attr__( 'Copy permalink to this translation', 'glotpress' ) . '">' . _x( 'Copy', 'Action', 'glotpress' ) . '</button>';
 } else {
 	$original_permalink = gp_url_project_locale( $project, $locale->slug, $translation_set->slug, array( 'filters[original_id]' => $translation->original_id ) );
 
 	$more_links['original-permalink'] = '<a tabindex="-1" href="' . esc_url( $original_permalink ) . '">' . __( 'Permalink to this original', 'glotpress' ) . '</a>';
 
-	$more_links['original-permalink'] .= ' <button type="button" tabindex="-1" class="button is-small copy-permalink" aria-label="' . esc_attr__( 'Copy permalink to this original', 'glotpress' ) . '">' . _x( 'Copy', 'Action', 'glotpress' ) . '</button>';
+	$more_links['original-permalink'] .= ' <button type="button" class="button is-small copy-permalink" aria-label="' . esc_attr__( 'Copy permalink to this original', 'glotpress' ) . '">' . _x( 'Copy', 'Action', 'glotpress' ) . '</button>';
 }
 
 $translations_count = $translation->translations_count ?? null;
