@@ -328,8 +328,31 @@ class GP_Translation_Set extends GP_Thing {
 	public function existing_locales() {
 		global $wpdb;
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		return $wpdb->get_col( "SELECT DISTINCT(locale) FROM $this->table" );
+		$locales = wp_cache_get( 'existing_locales', 'gp_translation_sets' );
+		if ( false === $locales ) {
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$locales = $wpdb->get_col( "SELECT DISTINCT(locale) FROM $this->table" );
+			wp_cache_set( 'existing_locales', $locales, 'gp_translation_sets' );
+		}
+
+		return $locales;
+	}
+
+	/**
+	 * Updates a translation set and clears the cached list of existing locales.
+	 *
+	 * @since 4.2.0
+	 *
+	 * @param array $data  Associative array with fields as keys and updated values as values.
+	 * @param array $where Optional. Associative array with fields as keys and values as values for the WHERE clause.
+	 * @return bool False if there is nothing to update, true otherwise.
+	 */
+	public function update( $data, $where = null ) {
+		$result = parent::update( $data, $where );
+
+		wp_cache_delete( 'existing_locales', 'gp_translation_sets' );
+
+		return $result;
 	}
 
 	/**
@@ -1270,6 +1293,8 @@ class GP_Translation_Set extends GP_Thing {
 	 * @return bool
 	 */
 	public function after_create() {
+		wp_cache_delete( 'existing_locales', 'gp_translation_sets' );
+
 		/**
 		 * Fires after creating a translation set.
 		 *
@@ -1312,6 +1337,8 @@ class GP_Translation_Set extends GP_Thing {
 	 * @return bool
 	 */
 	public function after_delete() {
+		wp_cache_delete( 'existing_locales', 'gp_translation_sets' );
+
 		/**
 		 * Fires after deleting a translation set.
 		 *

@@ -885,4 +885,17 @@ class GP_Test_Thing_Translation_set extends GP_UnitTestCase {
 		$imported = GP::$translation->find_one( array( 'translation_set_id' => $set->id, 'translation_0' => 'Another item' ) );
 		$this->assertSame( 'fuzzy', $imported->status );
 	}
+
+	function test_existing_locales_cache_is_cleared_on_changes() {
+		$this->assertSame( array(), GP::$translation_set->existing_locales() );
+
+		$set = $this->factory->translation_set->create( array( 'locale' => 'bg' ) );
+		$this->assertSame( array( 'bg' ), GP::$translation_set->existing_locales() );
+
+		$set->update( array( 'locale' => 'de' ) );
+		$this->assertSame( array( 'de' ), GP::$translation_set->existing_locales() );
+
+		$set->delete();
+		$this->assertSame( array(), GP::$translation_set->existing_locales() );
+	}
 }
