@@ -662,7 +662,7 @@ class GP_Locales {
 
 		$ckb = new GP_Locale();
 		$ckb->english_name = 'Kurdish (Sorani)';
-		$ckb->native_name = 'كوردی‎';
+		$ckb->native_name = 'کوردیی ناوەندی';
 		$ckb->lang_code_iso_639_1 = 'ku';
 		$ckb->lang_code_iso_639_3 = 'ckb';
 		$ckb->country_code = 'iq';
