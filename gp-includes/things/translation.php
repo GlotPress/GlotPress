@@ -425,6 +425,9 @@ class GP_Translation extends GP_Thing {
 				case 'scope_references':
 					$scope_array = array( 'o.references' );
 					break;
+				case 'scope_comments':
+					$scope_array = array( 'o.comment' );
+					break;
 				case 'scope_both':
 					$scope_array = array( 'o.singular', 't.translation_0', 'o.plural', 't.translation_1' );
 					break;

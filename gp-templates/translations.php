@@ -298,6 +298,7 @@ $show_bulk_actions = $can_approve || is_user_logged_in();
 							'scope_translations' => __( 'Translations only', 'glotpress' ),
 							'scope_context'      => __( 'Context only', 'glotpress' ),
 							'scope_references'   => __( 'References only', 'glotpress' ),
+							'scope_comments'     => __( 'Comments only', 'glotpress' ),
 							'scope_both'         => __( 'Both Originals and Translations', 'glotpress' ),
 							'scope_any'          => __( 'Any', 'glotpress' ),
 						),
