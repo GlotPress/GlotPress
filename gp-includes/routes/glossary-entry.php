@@ -455,12 +455,8 @@ class GP_Route_Glossary_Entry extends GP_Route_Main {
 			return;
 		}
 
-		$replace = gp_post( 'import-flush' );
-		if ( 'on' === $replace && $this->can( 'approve', 'translation-set', $translation_set->id ) ) {
-			GP::$glossary_entry->delete_many( array( 'glossary_id' => $glossary->id ) );
-		}
-
-		$result = $this->read_glossary_entries_from_file( $_FILES['import-file']['tmp_name'], $glossary->id, $locale->slug ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$replace = 'on' === gp_post( 'import-flush' ) && $this->can( 'approve', 'translation-set', $translation_set->id );
+		$result  = $this->read_glossary_entries_from_file( $_FILES['import-file']['tmp_name'], $glossary->id, $locale->slug, $replace ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 
 		if ( empty( $this->errors ) && is_array( $result ) ) {
 			list( $glossary_entries_added, $skipped ) = $result;
@@ -557,6 +553,7 @@ class GP_Route_Glossary_Entry extends GP_Route_Main {
 	 * @param string $file        The path to the CSV file.
 	 * @param int    $glossary_id The ID of the glossary to add entries to.
 	 * @param string $locale_slug The slug of the locale.
+	 * @param bool   $replace     Optional. Whether to replace the existing entries. Default false.
 	 * @return array|null {
 	 *     The result of the import, or null if the file can't be read.
 	 *
@@ -564,9 +561,10 @@ class GP_Route_Glossary_Entry extends GP_Route_Main {
 	 *     @type string[] $1 The messages about skipped entries.
 	 * }
 	 */
-	private function read_glossary_entries_from_file( $file, $glossary_id, $locale_slug ) {
+	private function read_glossary_entries_from_file( $file, $glossary_id, $locale_slug, $replace = false ) {
 		$f                = fopen( $file, 'r' );
 		$glossary_entries = 0;
+		$new_entries      = array();
 		$invalid          = array();
 		$invalid_count    = 0;
 		$existing         = 0;
@@ -574,9 +572,7 @@ class GP_Route_Glossary_Entry extends GP_Route_Main {
 
 		$data = fgetcsv( $f, 0, ',', '"', '' );
 
-		if ( ! is_array( $data ) ) {
-			return;
-		} elseif ( $data[1] !== $locale_slug ) {
+		if ( ( $data[1] ?? null ) !== $locale_slug ) {
 			$this->redirect_with_error( __( 'Unexpected values in the CSV file header row.', 'glotpress' ) );
 			return;
 		}
@@ -605,7 +601,8 @@ class GP_Route_Glossary_Entry extends GP_Route_Main {
 
 			$new_glossary_entry = new GP_Glossary_Entry( $entry_data );
 
-			if ( ! $new_glossary_entry->validate() ) {
+			// The database rejects text that isn't valid UTF-8.
+			if ( ! $new_glossary_entry->validate() || '' === wp_check_invalid_utf8( implode( $data ) ) ) {
 				++$invalid_count;
 				if ( $invalid_count > 10 ) {
 					continue;
@@ -623,28 +620,37 @@ class GP_Route_Glossary_Entry extends GP_Route_Main {
 					$invalid[] = sprintf( __( '"%1$s" (row %2$d)', 'glotpress' ), esc_html( $term ), $row );
 				}
 				continue;
-			} else {
-				// Same identity as an entry added in the editor. Entries without a translation store NULL.
-				$entry_exists = GP::$glossary_entry->find_one(
-					array(
-						'glossary_id'    => $glossary_id,
-						'term'           => $new_glossary_entry->term,
-						'translation'    => '' === (string) $new_glossary_entry->translation ? array( '', null ) : $new_glossary_entry->translation,
-						'part_of_speech' => $new_glossary_entry->part_of_speech,
-					)
-				);
-				if ( $entry_exists ) {
-					++$existing;
-					continue;
-				}
-				$created_glossary_entry = GP::$glossary_entry->create_and_select( $new_glossary_entry );
-				if ( $created_glossary_entry ) {
-					++$glossary_entries;
-				}
 			}
+
+			$new_entries[] = $new_glossary_entry;
 		}
 
 		fclose( $f );
+
+		// A file without a single valid entry keeps the glossary, one without any rows clears it.
+		if ( $replace && ( $new_entries || ! $invalid_count ) ) {
+			GP::$glossary_entry->delete_many( array( 'glossary_id' => $glossary_id ) );
+		}
+
+		foreach ( $new_entries as $new_glossary_entry ) {
+			// Same identity as an entry added in the editor. Entries without a translation store NULL.
+			$entry_exists = GP::$glossary_entry->find_one(
+				array(
+					'glossary_id'    => $glossary_id,
+					'term'           => $new_glossary_entry->term,
+					'translation'    => '' === (string) $new_glossary_entry->translation ? array( '', null ) : $new_glossary_entry->translation,
+					'part_of_speech' => $new_glossary_entry->part_of_speech,
+				)
+			);
+			if ( $entry_exists ) {
+				++$existing;
+				continue;
+			}
+			$created_glossary_entry = GP::$glossary_entry->create_and_select( $new_glossary_entry );
+			if ( $created_glossary_entry ) {
+				++$glossary_entries;
+			}
+		}
 
 		$skipped = array();
 		if ( $invalid_count ) {
