@@ -55,6 +55,36 @@ class GP_Test_Glossary extends GP_UnitTestCase {
 		$this->assertEquals( $glossary->path(), $subsub_glossary->path() );
 	}
 
+	/**
+	 * A plugin can provide the glossary of another project, based on the set and project that were asked for.
+	 */
+	function test_project_glossary_can_be_filtered() {
+		$parent  = $this->factory->project->create();
+		$stable  = $this->factory->project->create( array( 'parent_project_id' => $parent->id ) );
+		$dev_set = $this->factory->translation_set->create_with_project_and_locale( array(), array( 'parent_project_id' => $parent->id ) );
+		$fields  = array( 'locale' => $dev_set->locale, 'slug' => $dev_set->slug );
+
+		// The parent has a set too, so that the lookup walks past the requested project.
+		$this->factory->translation_set->create( $fields + array( 'project_id' => $parent->id ) );
+		$stable_set   = $this->factory->translation_set->create( $fields + array( 'project_id' => $stable->id ) );
+		$dev_glossary = GP::$glossary->create_and_select( array( 'translation_set_id' => $dev_set->id ) );
+
+		add_filter(
+			'gp_glossary_by_set_or_parent_project',
+			function ( $glossary, $translation_set, $project ) use ( $stable, $stable_set, $dev_glossary ) {
+				if ( ! $glossary && $project->id === $stable->id && $translation_set->id === $stable_set->id ) {
+					return $dev_glossary;
+				}
+
+				return $glossary;
+			},
+			10,
+			3
+		);
+
+		$this->assertEquals( $dev_glossary, GP::$glossary->by_set_or_parent_project( $stable_set, $stable ) );
+	}
+
 	function test_delete() {
 		$glossary = GP::$glossary->create_and_select( array( 'translation_set_id' => 1 ) );
 		$glossary->delete();

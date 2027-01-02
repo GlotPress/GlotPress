@@ -278,6 +278,29 @@ class GP_Test_Route_Glossary_Entry extends GP_UnitTestCase_Route {
 	}
 
 	/**
+	 * Importing and exporting only work in the project that has the glossary, so the page of a
+	 * sub-project that inherits it has to link there.
+	 */
+	function test_inherited_glossary_page_links_to_the_import_and_export_of_its_project() {
+		$parent_set    = $this->factory->translation_set->create_with_project_and_locale();
+		$glossary      = GP::$glossary->create( array( 'translation_set_id' => $parent_set->id ) );
+		$child_project = $this->factory->project->create( array( 'parent_project_id' => $parent_set->project->id ) );
+		$this->factory->translation_set->create(
+			array(
+				'project_id' => $child_project->id,
+				'locale'     => $parent_set->locale,
+				'slug'       => $parent_set->slug,
+			)
+		);
+
+		$this->become_validator_for_set( $parent_set );
+		$this->route->glossary_entries_get( $child_project->path, $parent_set->locale, $parent_set->slug );
+
+		$this->assertStringContainsString( 'href="' . gp_url_join( $glossary->path(), '-import' ) . '"', $this->route->template_output );
+		$this->assertStringContainsString( 'href="' . gp_url_join( $glossary->path(), '-export' ) . '"', $this->route->template_output );
+	}
+
+	/**
 	 * A delete request without a usable `glossary_entry` payload must be rejected
 	 * instead of fatally erroring on `array_shift()`.
 	 *
