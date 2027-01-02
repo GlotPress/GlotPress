@@ -332,7 +332,11 @@ class GP_Translation_Set extends GP_Thing {
 		if ( false === $locales ) {
 			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			$locales = $wpdb->get_col( "SELECT DISTINCT(locale) FROM $this->table" );
-			wp_cache_set( 'existing_locales', $locales, 'gp_translation_sets' );
+
+			// A failed query also returns an empty array, so don't cache that.
+			if ( '' === $wpdb->last_error ) {
+				wp_cache_set( 'existing_locales', $locales, 'gp_translation_sets' );
+			}
 		}
 
 		return $locales;

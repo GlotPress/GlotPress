@@ -898,4 +898,22 @@ class GP_Test_Thing_Translation_set extends GP_UnitTestCase {
 		$set->delete();
 		$this->assertSame( array(), GP::$translation_set->existing_locales() );
 	}
+
+	function test_existing_locales_does_not_cache_a_failed_query() {
+		global $wpdb;
+
+		$this->factory->translation_set->create( array( 'locale' => 'bg' ) );
+
+		$break_query = static function ( $query ) {
+			return false === strpos( $query, 'DISTINCT(locale)' ) ? $query : 'SELECT locale FROM gp_missing_table';
+		};
+
+		add_filter( 'query', $break_query );
+		$suppress = $wpdb->suppress_errors();
+		$this->assertSame( array(), GP::$translation_set->existing_locales() );
+		$wpdb->suppress_errors( $suppress );
+		remove_filter( 'query', $break_query );
+
+		$this->assertSame( array( 'bg' ), GP::$translation_set->existing_locales() );
+	}
 }
