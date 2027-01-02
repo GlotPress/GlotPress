@@ -130,6 +130,67 @@ class GP_Test_Route_Glossary_Entry_Csv extends GP_UnitTestCase_Route {
 		);
 	}
 
+	/**
+	 * @dataProvider data_wrong_files
+	 */
+	function test_import_keeps_the_entries_when_the_file_is_wrong( $content, $message ) {
+		$set      = $this->factory->translation_set->create_with_project_and_locale();
+		$glossary = $this->create_glossary_with_entry( $set );
+
+		$file = tempnam( sys_get_temp_dir(), 'gp-glossary' );
+		file_put_contents( $file, str_replace( 'LOCALE', $set->locale, $content ) );
+
+		$result = $this->read_glossary_entries( $file, $glossary->id, $set->locale, true );
+
+		$this->assertSame( array( $message ), $result[1] ?? $this->route->errors );
+		$this->assertSame( array( 'old' ), wp_list_pluck( GP::$glossary_entry->by_glossary_id( $glossary->id ), 'term' ) );
+	}
+
+	function data_wrong_files() {
+		$header_error = 'Unexpected values in the CSV file header row.';
+		$skipped      = '1 entry was skipped because it is invalid: "new" (row 2).';
+
+		return array(
+			'another locale' => array( "en,another-locale,pos,description\nnew,neu,noun,\n", $header_error ),
+			'empty file'     => array( '', $header_error ),
+			'not a CSV file' => array( "Some text\n", $header_error ),
+			'two columns'    => array( "en,LOCALE\nnew,neu\n", $skipped ),
+			'not UTF-8'      => array( "en,LOCALE,pos,description\nnew,f\xFCr,noun,\n", $skipped ),
+		);
+	}
+
+	function test_import_replaces_the_entries() {
+		$set      = $this->factory->translation_set->create_with_project_and_locale();
+		$glossary = $this->create_glossary_with_entry( $set );
+		$other    = $this->create_glossary_with_entry( $this->factory->translation_set->create_with_project_and_locale() );
+
+		$this->read_glossary_entries( $this->create_csv( $set->locale, array( array( 'new', 'neu', 'noun', '' ), array( 'bogus', 'x', 'not-a-part-of-speech', '' ) ) ), $glossary->id, $set->locale, true );
+		$this->assertSame( array( 'new' ), wp_list_pluck( GP::$glossary_entry->by_glossary_id( $glossary->id ), 'term' ) );
+
+		// A file with only the header row clears the glossary.
+		$this->read_glossary_entries( $this->create_csv( $set->locale, array() ), $glossary->id, $set->locale, true );
+		$this->assertEmpty( GP::$glossary_entry->by_glossary_id( $glossary->id ) );
+
+		$this->assertSame( array( 'old' ), wp_list_pluck( GP::$glossary_entry->by_glossary_id( $other->id ), 'term' ) );
+	}
+
+	private function create_glossary_with_entry( $set ) {
+		wp_set_current_user( $this->factory->user->create() );
+
+		$glossary = GP::$glossary->create( array( 'translation_set_id' => $set->id ) );
+		GP::$glossary_entry->create(
+			array(
+				'glossary_id'    => $glossary->id,
+				'term'           => 'old',
+				'translation'    => 'alt',
+				'part_of_speech' => 'noun',
+				'last_edited_by' => get_current_user_id(),
+			)
+		);
+
+		return $glossary;
+	}
+
 	private function create_csv( $locale, $rows ) {
 		$file = tempnam( sys_get_temp_dir(), 'gp-glossary' );
 		$f    = fopen( $file, 'w' );
@@ -146,12 +207,12 @@ class GP_Test_Route_Glossary_Entry_Csv extends GP_UnitTestCase_Route {
 		return $file;
 	}
 
-	private function read_glossary_entries( $file, $glossary_id, $locale ) {
+	private function read_glossary_entries( $file, $glossary_id, $locale, $replace = false ) {
 		$method = new ReflectionMethod( GP_Route_Glossary_Entry::class, 'read_glossary_entries_from_file' );
 		if ( PHP_VERSION_ID < 80100 ) {
 			$method->setAccessible( true );
 		}
-		$result = $method->invoke( new GP_Route_Glossary_Entry(), $file, $glossary_id, $locale );
+		$result = $method->invoke( $this->route, $file, $glossary_id, $locale, $replace );
 		unlink( $file );
 
 		return $result;
