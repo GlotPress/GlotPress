@@ -250,6 +250,42 @@ class GP_Test_Glossary extends GP_UnitTestCase {
 		$this->assertCount( 1, $entries );
 		$this->assertEquals( $entry['translation'], $entries[0]->translation );
 	}
+
+	/**
+	 * The editor merges every glossary of the list, also for a project without a glossary of its own.
+	 */
+	function test_extended_glossary_includes_additional_glossaries() {
+		$locale          = $this->factory->locale->create();
+		$locale_set      = $this->factory->translation_set->create( array( 'project_id' => 0, 'locale' => $locale->slug ) );
+		$fields          = array( 'locale' => $locale_set->locale, 'slug' => $locale_set->slug );
+		$set             = $this->factory->translation_set->create_with_project( $fields );
+		$other_set       = $this->factory->translation_set->create_with_project( $fields );
+		$locale_glossary = GP::$glossary->create_and_select( array( 'translation_set_id' => $locale_set->id ) );
+		$other_glossary  = GP::$glossary->create_and_select( array( 'translation_set_id' => $other_set->id ) );
+
+		$entry = array( 'part_of_speech' => 'noun', 'last_edited_by' => 1 );
+		GP::$glossary_entry->create( $entry + array( 'glossary_id' => $locale_glossary->id, 'term' => 'order', 'translation' => 'locale' ) );
+		GP::$glossary_entry->create( $entry + array( 'glossary_id' => $locale_glossary->id, 'term' => 'theme', 'translation' => 'locale' ) );
+		GP::$glossary_entry->create( $entry + array( 'glossary_id' => $other_glossary->id, 'term' => 'order', 'translation' => 'other' ) );
+
+		add_filter(
+			'gp_glossaries_for_translation_set',
+			function ( $glossaries, $translation_set, $project ) use ( $set, $other_glossary ) {
+				if ( $translation_set->id === $set->id && $project->id === $set->project->id ) {
+					array_unshift( $glossaries, $other_glossary );
+				}
+
+				return $glossaries;
+			},
+			10,
+			3
+		);
+
+		$route   = new Testable_GP_Route_Translation;
+		$entries = $route->testable_get_extended_glossary( $set, $set->project )->get_entries();
+
+		$this->assertSame( array( 'order' => 'other', 'theme' => 'locale' ), wp_list_pluck( $entries, 'translation', 'term' ) );
+	}
 }
 
 /**
