@@ -1463,6 +1463,12 @@ form.filters-toolbar a.revealing.open {
 	display: inline;
 }
 
+/* A zero width character has no width of its own: the padding gives its mark one. Inline, as a word joiner or a byte order mark must not allow a line break either. */
+.invisible-spaces.zero-width-characters {
+	display: inline;
+	padding: 0.125em 0.25em;
+}
+
 .editor .original .placeholder-insert {
 	margin: 0;
 	font-size: inherit;
