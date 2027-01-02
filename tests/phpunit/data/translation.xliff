@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+  <file original="app" source-language="en" target-language="de" datatype="po">
+    <body>
+      <trans-unit id="1">
+        <source>Save</source>
+        <target state="translated">Speichern</target>
+      </trans-unit>
+      <trans-unit id="2">
+        <source>Post</source>
+        <target state="needs-review-translation">Veröffentlichen</target>
+        <context-group purpose="information">
+          <context context-type="x-gettext-msgctxt">verb</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="3">
+        <source>Cancel</source>
+        <target state="needs-translation">Cancel</target>
+      </trans-unit>
+      <group id="4" restype="x-gettext-plurals">
+        <trans-unit id="4[0]"><source>%d file</source><target>%d Datei</target></trans-unit>
+        <trans-unit id="4[1]"><source>%d files</source><target>%d Dateien</target></trans-unit>
+      </group>
+    </body>
+  </file>
+</xliff>
