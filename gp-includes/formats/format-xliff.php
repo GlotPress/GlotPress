@@ -187,13 +187,13 @@ class GP_Format_XLIFF extends GP_Format {
 
 		$entries = new Translations();
 
-		foreach ( $document->getElementsByTagNameNS( '*', 'file' ) as $file ) {
+		foreach ( $this->get_descendants( $document->documentElement, 'file' ) as $file ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
 			$is_xcode = false;
-			foreach ( $file->getElementsByTagNameNS( '*', 'tool' ) as $tool ) {
+			foreach ( $this->get_descendants( $file, 'tool' ) as $tool ) {
 				$is_xcode = $is_xcode || 'com.apple.dt.xcode' === $tool->getAttribute( 'tool-id' );
 			}
 
-			foreach ( $file->getElementsByTagNameNS( '*', 'trans-unit' ) as $unit ) {
+			foreach ( $this->get_descendants( $file, 'trans-unit' ) as $unit ) {
 				// The forms of a plural string are read together, from their group.
 				if ( $this->is_plural_group( $unit->parentNode ) ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
 					continue;
@@ -202,7 +202,7 @@ class GP_Format_XLIFF extends GP_Format {
 				$this->add_entry( $entries, array( $unit ), $unit, $is_xcode );
 			}
 
-			foreach ( $file->getElementsByTagNameNS( '*', 'group' ) as $group ) {
+			foreach ( $this->get_descendants( $file, 'group' ) as $group ) {
 				if ( ! $this->is_plural_group( $group ) ) {
 					continue;
 				}
@@ -509,6 +509,24 @@ class GP_Format_XLIFF extends GP_Format {
 	 */
 	private function is_plural_group( $node ) {
 		return $node instanceof DOMElement && self::PLURAL_GROUP_TYPE === $node->getAttribute( 'restype' ) && 'group' === $node->localName; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+	}
+
+	/**
+	 * Gets the descendant elements with a name, whatever their namespace.
+	 *
+	 * Not getElementsByTagNameNS(), which before PHP 8.0 leaves out elements without
+	 * a namespace when asked for any namespace.
+	 *
+	 * @since 4.2.0
+	 *
+	 * @param DOMElement $element The element to search in.
+	 * @param string     $name    The element name.
+	 * @return DOMNodeList
+	 */
+	private function get_descendants( $element, $name ) {
+		$xpath = new DOMXPath( $element->ownerDocument ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+
+		return $xpath->query( ".//*[local-name()='$name']", $element );
 	}
 
 	/**

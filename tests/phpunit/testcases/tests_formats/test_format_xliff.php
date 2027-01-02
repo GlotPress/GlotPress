@@ -167,6 +167,12 @@ class GP_Test_Format_XLIFF extends GP_UnitTestCase {
 		$this->entry( $entries, 'Welcome', 'welcome_title' );
 	}
 
+	public function test_prefixed_namespace_is_read() {
+		$entries = $this->import( '<x:xliff version="1.2" xmlns:x="urn:oasis:names:tc:xliff:document:1.2"><x:file><x:body><x:trans-unit id="1"><x:source>Save</x:source><x:target>Speichern</x:target></x:trans-unit></x:body></x:file></x:xliff>' );
+
+		$this->assertSame( array( 'Speichern' ), $this->entry( $entries, 'Save' )->translations );
+	}
+
 	/**
 	 * @dataProvider data_unreadable_files
 	 */
