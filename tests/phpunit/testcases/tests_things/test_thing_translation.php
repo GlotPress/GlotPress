@@ -307,6 +307,26 @@ class GP_Test_Thing_Translation extends GP_UnitTestCase {
 		$this->assertEquals( $original->id, $for_translation[0]->original_id );
 	}
 
+	function test_for_translation_can_search_extracted_comments_only() {
+		$set = $this->factory->translation_set->create_with_project_and_locale();
+
+		$matching = $this->factory->original->create( array( 'project_id' => $set->project_id, 'singular' => 'Example title', 'comment' => 'Plugin Name of the plugin' ) );
+		$other    = $this->factory->original->create( array( 'project_id' => $set->project_id, 'singular' => 'Plugin Name', 'comment' => 'Different context' ) );
+		$this->factory->original->create( array( 'project_id' => $set->project_id, 'singular' => 'Other original', 'comment' => '' ) );
+
+		$filters = array( 'term' => 'Plugin Name', 'term_scope' => 'scope_comments' );
+		$rows    = GP::$translation->for_translation( $set->project, $set, 0, $filters );
+		$this->assertSame( array( (int) $matching->id ), array_map( 'intval', array_column( $rows, 'original_id' ) ) );
+
+		$filters['term_scope'] = 'scope_originals';
+		$rows                 = GP::$translation->for_translation( $set->project, $set, 0, $filters );
+		$this->assertSame( array( (int) $other->id ), array_map( 'intval', array_column( $rows, 'original_id' ) ) );
+
+		$filters['term_scope'] = 'scope_any';
+		$rows                 = GP::$translation->for_translation( $set->project, $set, 0, $filters );
+		$this->assertSame( array( (int) $other->id ), array_map( 'intval', array_column( $rows, 'original_id' ) ) );
+	}
+
 	function test_for_translation_should_include_untranslated_by_default() {
 		$set = $this->factory->translation_set->create_with_project_and_locale();
 
