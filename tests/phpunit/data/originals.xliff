@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+  <file original="app" source-language="en" datatype="po">
+    <body>
+      <trans-unit id="1">
+        <source>Save</source>
+        <note from="developer">Button label.</note>
+        <context-group purpose="location">
+          <context context-type="sourcefile">admin.php</context>
+          <context context-type="linenumber">12</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="2">
+        <source>Post</source>
+        <context-group purpose="information">
+          <context context-type="x-gettext-msgctxt">verb</context>
+        </context-group>
+      </trans-unit>
+      <group id="nested">
+        <trans-unit id="3" resname="greeting">
+          <source>Hello <g id="a">world</g></source>
+          <alt-trans><source>Hi</source><target>Hallo</target></alt-trans>
+        </trans-unit>
+        <trans-unit id="4" translate="no">
+          <source>GlotPress</source>
+        </trans-unit>
+      </group>
+      <group id="5" restype="x-gettext-plurals">
+        <trans-unit id="5[0]"><source>%d file</source></trans-unit>
+        <trans-unit id="5[1]"><source>%d files</source></trans-unit>
+      </group>
+    </body>
+  </file>
+</xliff>
