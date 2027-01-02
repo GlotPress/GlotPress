@@ -2,7 +2,7 @@ name: Project Management
 
 on:
   pull_request_target:
-    types: [opened, closed]
+    types: [opened, edited, closed]
     branches:
       - develop
 
@@ -54,7 +54,15 @@ jobs:
   assign-fixed-issues:
     name: Assign fixed issues to the PR author
     runs-on: ubuntu-latest
-    if: github.repository == 'GlotPress/GlotPress' && github.event.action == 'opened'
+    # The base branch counts too, as a stacked PR only targets develop once the PR below it is merged.
+    if: >-
+      github.repository == 'GlotPress/GlotPress' && (
+        github.event.action == 'opened' || (
+          github.event.action == 'edited' &&
+          github.event.pull_request.state == 'open' &&
+          ( github.event.changes.body || github.event.changes.base )
+        )
+      )
     permissions:
       issues: write
 
@@ -64,9 +72,13 @@ jobs:
         with:
           script: |
             const { owner, repo } = context.repo;
-            const { body, user } = context.payload.pull_request;
+            const { changes, pull_request: { body, user } } = context.payload;
             const pattern = new RegExp( `\\b(?:close|closes|closed|fix|fixes|fixed|resolve|resolves|resolved):?\\s*(?:#|${ owner }/${ repo }#|https://github\\.com/${ owner }/${ repo }/issues/)(\\d+)`, 'gi' );
-            const issues = new Set( Array.from( ( body ?? '' ).matchAll( pattern ), ( match ) => Number( match[ 1 ] ) ) );
+            const findIssues = ( text ) => Array.from( ( text ?? '' ).matchAll( pattern ), ( match ) => Number( match[ 1 ] ) );
+
+            // Earlier references are skipped, so that an edit doesn't restore an assignee or a label removed by hand.
+            const known = new Set( changes?.body && ! changes.base ? findIssues( changes.body.from ) : [] );
+            const issues = new Set( findIssues( body ).filter( ( number ) => ! known.has( number ) ) );
 
             for ( const issue_number of issues ) {
               // A typo or a deleted issue must not stop the remaining references from being processed.
