@@ -85,8 +85,8 @@ class GP_Test_Route_Glossary_Entry_Api extends GP_UnitTestCase_Route {
 		$response = $this->get_glossary();
 
 		$this->assertTemplateLoadedIs( 'glossary-view' );
-		$this->assertSame( $this->glossary->id, $response->glossary->id );
-		$this->assertSame( 'Project glossary', $response->glossary->description );
+		$this->assertSame( array( $this->glossary->id ), wp_list_pluck( $response->glossaries, 'id' ) );
+		$this->assertSame( 'Project glossary', $response->glossaries[0]->description );
 		$this->assertSame( $this->set->locale, $response->locale );
 		$this->assertSame( $this->set->slug, $response->translation_set );
 		$this->assertNull( $response->term );
@@ -167,7 +167,7 @@ class GP_Test_Route_Glossary_Entry_Api extends GP_UnitTestCase_Route {
 		$_GET['term'] = 'plugin';
 		$response     = $this->get_glossary( $child_project->path );
 
-		$this->assertSame( $this->glossary->id, $response->glossary->id );
+		$this->assertSame( array( $this->glossary->id ), wp_list_pluck( $response->glossaries, 'id' ) );
 		$this->assertCount( 1, $response->entries );
 	}
 
@@ -179,7 +179,7 @@ class GP_Test_Route_Glossary_Entry_Api extends GP_UnitTestCase_Route {
 		$this->route->glossary_entries_get( '/languages', $this->set->locale, $this->set->slug );
 		$response = $this->api_response();
 
-		$this->assertSame( $locale_glossary->id, $response->glossary->id );
+		$this->assertSame( array( $locale_glossary->id ), wp_list_pluck( $response->glossaries, 'id' ) );
 		$this->assertCount( 1, $response->entries );
 		$this->assertSame( 'thème', $response->entries[0]->translation );
 	}
@@ -193,7 +193,7 @@ class GP_Test_Route_Glossary_Entry_Api extends GP_UnitTestCase_Route {
 		$response         = $this->get_glossary();
 
 		$this->assertTrue( $response->extended );
-		$this->assertSame( $this->glossary->id, $response->glossary->id );
+		$this->assertSame( array( $this->glossary->id, $locale_glossary->id ), wp_list_pluck( $response->glossaries, 'id' ) );
 		$this->assertCount( 4, $response->entries );
 
 		$translations = wp_list_pluck( $response->entries, 'translation', 'term' );
@@ -229,7 +229,7 @@ class GP_Test_Route_Glossary_Entry_Api extends GP_UnitTestCase_Route {
 		$response         = $this->get_glossary( $other_project->path );
 
 		$this->assertTrue( $response->extended );
-		$this->assertSame( $locale_glossary->id, $response->glossary->id );
+		$this->assertSame( array( $locale_glossary->id ), wp_list_pluck( $response->glossaries, 'id' ) );
 		$this->assertCount( 1, $response->entries );
 	}
 
@@ -242,7 +242,7 @@ class GP_Test_Route_Glossary_Entry_Api extends GP_UnitTestCase_Route {
 		$response = $this->api_response();
 
 		$this->assertTrue( $response->extended );
-		$this->assertSame( $locale_glossary->id, $response->glossary->id );
+		$this->assertSame( array( $locale_glossary->id ), wp_list_pluck( $response->glossaries, 'id' ) );
 		$this->assertCount( 1, $response->entries );
 	}
 
@@ -262,7 +262,7 @@ class GP_Test_Route_Glossary_Entry_Api extends GP_UnitTestCase_Route {
 		$_GET['extended'] = '1';
 		$response         = $this->get_glossary( $child_project->path );
 
-		$this->assertSame( $this->glossary->id, $response->glossary->id );
+		$this->assertSame( array( $this->glossary->id, $locale_glossary->id ), wp_list_pluck( $response->glossaries, 'id' ) );
 		$this->assertCount( 4, $response->entries );
 
 		$translations = wp_list_pluck( $response->entries, 'translation', 'term' );
